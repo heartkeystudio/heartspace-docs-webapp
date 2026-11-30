@@ -72,3 +72,53 @@ test('B4.2 v7 association is stored on an occurrence and survives projection/cac
   assert.equal(restored.schema_version,7);assert.equal(stored.art_need_id,needId);assert.equal(sequence.presentation.cues[0].set[0].art_need_id,needId);
   assert.deepEqual(plain({x:stored.x,y:stored.y,rotation:stored.rotation,choice_block_id:stored.choice_block_id,choice_option_id:stored.choice_option_id}),{x:63,y:41,rotation:17,choice_block_id:'choice-a',choice_option_id:'open'});
 });
+
+test('B4.3 v8 note references roundtrip through source, editor projection and recovery without copying private annotation content',()=>{
+  const source=authoring.promoteArtNoteReferences(authoring.promoteArtNeeds(v6Source())),needId=source.art_needs[0].id;
+  const sequence=source.documents[0].narrative.sequences[0];sequence.presentation.scene_ink_version=1;
+  sequence.presentation.annotations=[{id:'private-note',type:'note',x:25,y:30,width:18,height:8,color:'#f2cf72',text:'Nota privada não duplicada',anchor_element_id:'occ-seq-a',anchor:{x:50,y:50}}];
+  const ref={document_id:'doc-a',sequence_id:'seq-a',annotation_id:'private-note'};source.art_needs[0].annotation_refs.push(ref,structuredClone(ref));
+  assert.throws(()=>authoring.validate(source),/não pode ser referenciada duas vezes/);
+  source.art_needs[0].annotation_refs=[ref];
+  const validated=authoring.validate(source),state=authoring.toEditor(validated),roundTrip=authoring.fromEditor(authoring.readCache(authoring.cacheFromEditor(state)));
+  assert.equal(roundTrip.schema_version,8);assert.equal(roundTrip.project_art_note_references_version,1);
+  assert.deepEqual(plain(roundTrip.art_needs[0].annotation_refs),[ref]);
+  assert.equal(roundTrip.documents[0].narrative.sequences[0].presentation.annotations[0].text,'Nota privada não duplicada');
+  assert.equal(JSON.stringify(roundTrip.art_needs).includes('Nota privada não duplicada'),false,'o conteúdo da nota foi copiado para o registro artístico');
+});
+
+test('B4.3 references are many-to-many by stable identity without copying private metadata',()=>{
+  const source=authoring.promoteArtNoteReferences(authoring.promoteArtNeeds(v6Source())),[first,second]=source.art_needs;
+  const room=source.documents[0].narrative.sequences[0];room.presentation.scene_ink_version=1;room.presentation.annotations=[
+    {id:'note-free',type:'note',x:15,y:15,width:20,height:8,color:'#ffffff',text:'Detalhe privado da porta'},
+    {id:'note-anchored',type:'mark',x:30,y:30,width:0,height:0,color:'#ffffff',text:'',anchor_element_id:'occ-seq-a',anchor:{x:50,y:50}}
+  ];
+  const shared={document_id:'doc-a',sequence_id:'seq-a',annotation_id:'note-free'};
+  first.annotation_refs=[shared,{document_id:'doc-a',sequence_id:'seq-a',annotation_id:'note-anchored'}];second.annotation_refs=[shared];
+  assert.equal(authoring.validate(source).art_needs[0].annotation_refs.length,2);
+  assert.deepEqual(plain(authoring.validate(source).art_needs[1].annotation_refs),[shared]);
+  const noteText=JSON.stringify(source),metadata=JSON.stringify(source.art_needs.map(item=>item.annotation_refs));
+  assert(noteText.includes('Detalhe privado da porta'));
+  assert.equal(metadata.includes('Detalhe privado da porta'),false);
+  assert.deepEqual(plain(source.art_needs[0].annotation_refs),plain(authoring.validate(source).art_needs[0].annotation_refs));
+});
+
+test('B4.3 missing annotation references remain valid and become resolvable when the original identity returns',()=>{
+  const source=authoring.promoteArtNoteReferences(authoring.promoteArtNeeds(v6Source())),ref={document_id:'doc-a',sequence_id:'seq-a',annotation_id:'restored-later'};
+  source.art_needs[0].annotation_refs.push(ref);assert.equal(authoring.validate(source).art_needs[0].annotation_refs[0].annotation_id,'restored-later');
+  source.documents[0].narrative.sequences[0].presentation.scene_ink_version=1;source.documents[0].narrative.sequences[0].presentation.annotations=[{id:'restored-later',type:'mark',x:12,y:18,width:0,height:0,color:'#ffffff',text:''}];
+  assert.equal(authoring.validate(source).art_needs[0].annotation_refs[0].annotation_id,'restored-later');
+});
+
+test('B4.3 older schema readers reject v8 references and earlier schemas remain unchanged',()=>{
+  const source=authoring.promoteArtNoteReferences(authoring.promoteArtNeeds(v6Source()));source.art_needs[0].annotation_refs=[{document_id:'doc-a',sequence_id:'seq-a',annotation_id:'note-a'}];
+  for(let version=1;version<=7;version++){const legacy=structuredClone(source);legacy.schema_version=version;assert.throws(()=>authoring.validate(legacy));}
+  const v7=structuredClone(source);v7.schema_version=7;assert.throws(()=>authoring.validate(v7),/versão autoral 8/);
+  const unchanged=authoring.fromEditor(authoring.toEditor(v6Source()));assert.equal(unchanged.schema_version,6);assert.equal(unchanged.documents[0].narrative.sequences[0].presentation.art_needs[0].id,'legacy-shared-id');
+});
+
+test('B4.3 editing shared need fields preserves reference metadata through roundtrip',()=>{
+  const source=authoring.promoteArtNoteReferences(authoring.promoteArtNeeds(v6Source())),ref={document_id:'doc-a',sequence_id:'seq-a',annotation_id:'private-note'};source.art_needs[0].annotation_refs=[ref];
+  const state=authoring.toEditor(source);state.documents[0].narrativeSequences[0].presentation.art_needs[0].name='Ficha revista';
+  const saved=authoring.fromEditor(state);assert.equal(saved.art_needs[0].name,'Ficha revista');assert.deepEqual(plain(saved.art_needs[0].annotation_refs),[ref]);assert.equal(saved.schema_version,8);
+});

@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const FORMAT = 'heartspace.docs.authoring';
-  const SCHEMA_VERSION = 7;
+  const SCHEMA_VERSION = 8;
   const CACHE_VERSION = 3;
   const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const string = value => typeof value === 'string' ? value : '';
@@ -157,10 +157,29 @@
     }
   }
 
+  function validateArtNoteReferences(source) {
+    const needs=source.schema_version>=7?source.art_needs:[];
+    const hasReferences=(needs||[]).some(need=>Array.isArray(need?.annotation_refs)&&need.annotation_refs.length>0);
+    if(source.schema_version<8&&(source.project_art_note_references_version!==undefined||hasReferences))fail('referências de anotações artísticas exigem a versão autoral 8. O conteúdo existente foi preservado.');
+    if(source.schema_version>=8&&source.project_art_note_references_version!==1)fail('registro de referências de anotações v8 inválido.');
+    if(source.project_art_note_references_version!==undefined&&source.project_art_note_references_version!==1)fail('versão das referências de anotações inválida.');
+    for(const need of needs||[]){
+      if(need.annotation_refs===undefined){if(source.schema_version>=8)fail('referências da necessidade artística inválidas.');continue;}
+      if(!Array.isArray(need.annotation_refs)||need.annotation_refs.length>1000)fail('referências da necessidade artística inválidas.');
+      const seen=new Set();
+      for(const ref of need.annotation_refs){
+        if(!object(ref)||!id(ref.document_id)||ref.document_id.length>100||!id(ref.sequence_id)||ref.sequence_id.length>100||!id(ref.annotation_id)||ref.annotation_id.length>80)fail('referência de anotação inválida.');
+        const key=JSON.stringify([ref.document_id,ref.sequence_id,ref.annotation_id]);
+        if(seen.has(key))fail('uma anotação não pode ser referenciada duas vezes pela mesma necessidade.');
+        seen.add(key);
+      }
+    }
+  }
+
   // This is a format/relationship check, not an HTML sanitizer or an authorization check.
   function validate(source) {
     if (!object(source) || source.format !== FORMAT) fail('formato autoral não reconhecido.');
-    if (![1,2,3,4,5,6,7].includes(source.schema_version)) fail('versão autoral incompatível; o conteúdo existente deve ser preservado.');
+    if (![1,2,3,4,5,6,7,8].includes(source.schema_version)) fail('versão autoral incompatível; o conteúdo existente deve ser preservado.');
     if(source.schema_version<7&&(own(source,'project_art_needs_version')||own(source,'art_needs')))fail('registro compartilhado de necessidades artísticas exige a versão autoral 7. O conteúdo existente foi preservado.');
     if(source.schema_version>=7&&(source.project_art_needs_version!==1||!Array.isArray(source.art_needs)||source.art_needs.length>10000))fail('registro compartilhado de necessidades artísticas v7 inválido.');
     const projectNeedsById=new Map();
@@ -168,6 +187,8 @@
       if(!object(need)||!id(need.id)||need.id.length>80||projectNeedsById.has(need.id)||typeof need.name!=='string'||need.name.length>120||typeof need.description!=='string'||need.description.length>2000||typeof need.category!=='string'||need.category&&!['object','character','environment','other'].includes(need.category))fail('identificação compartilhada de necessidade artística inválida.');
       projectNeedsById.set(need.id,need);
     }
+    if(source.schema_version<8&&source.project_art_note_references_version!==undefined)fail('referências de anotações artísticas exigem a versão autoral 8. O conteúdo existente foi preservado.');
+    if(source.schema_version>=8&&source.project_art_note_references_version!==1)fail('registro de referências de anotações v8 inválido.');
     if (!object(source.project) || !id(source.project.id) || typeof source.project.name !== 'string') fail('identidade do projeto inválida.');
     if (!Array.isArray(source.books) || !Array.isArray(source.documents) || !object(source.resources)) fail('estrutura autoral incompleta.');
     const books = new Map(), documents = new Set();
@@ -207,6 +228,7 @@
         sequences.add(sequence.id);
       }
     }
+    validateArtNoteReferences(source);
     for (const key of ['characters','variables','glossary']) if (!Array.isArray(source.resources[key])) fail('recursos do projeto inválidos.');
     if (!object(source.resources.sceneSettings)) fail('configuração de cena inválida.');
     return source;
@@ -240,6 +262,15 @@
     return validate(source);
   }
 
+  function promoteArtNoteReferences(value) {
+    const source=clone(validate(value));
+    if(source.schema_version>=8)return source;
+    if(source.schema_version<7)fail('as referências artísticas exigem primeiro identidades compartilhadas v7. O conteúdo existente foi preservado.');
+    source.schema_version=8;source.project_art_note_references_version=1;
+    for(const need of source.art_needs||[])if(!Array.isArray(need.annotation_refs))need.annotation_refs=[];
+    return validate(source);
+  }
+
   function reconcileProjectArtNeeds(state,documents) {
     const needs=new Map((Array.isArray(state.artNeeds)?state.artNeeds:[]).map(need=>[need.id,clone(need)]));
     const variants=new Map();
@@ -251,7 +282,12 @@
       const current=needs.get(needId),baseKey=current?JSON.stringify([current.name,current.category,current.description]):'';
       const changed=[...versions.entries()].filter(([key])=>!current||key!==baseKey);
       if(new Set(changed.map(([key])=>key)).size>1||!current&&versions.size>1)fail('uma identidade artística compartilhada foi alterada de maneiras diferentes em mais de uma sequência; nenhuma versão foi sobrescrita.');
-      if(changed.length)needs.set(needId,clone(changed[0][1]));
+      if(changed.length){
+        const candidate=changed[0][1];
+        // Sequence projections carry only the editable ficha fields. Preserve
+        // project-owned relationships and future metadata when a ficha changes.
+        needs.set(needId,{...(current||{}),name:candidate.name,category:candidate.category,description:candidate.description});
+      }
     }
     return [...needs.values()];
   }
@@ -299,8 +335,9 @@
     const usesV4=state.authoringSchemaVersion>=4||presentations.some(presentation=>presentation.scene_primitives_version===1||(presentation.elements||[]).some(element=>['rectangle','ellipse','line','arrow'].includes(element?.type))||(presentation.cues||[]).some(cue=>(cue.set||[]).some(element=>['rectangle','ellipse','line','arrow'].includes(element?.type))));
     const usesV3=state.authoringSchemaVersion>=3||presentations.some(presentation=>presentation.authoring_controls_version===1||(presentation.groups||[]).some(group=>own(group,'authoring_visible')||own(group,'locked'))||(presentation.elements||[]).some(element=>own(element,'authoring_visible')||own(element,'locked')));
     const usesV2=state.authoringSchemaVersion>=2||presentations.some(presentation=>presentation.layer_groups_version===1||(presentation.groups||[]).length||(presentation.elements||[]).some(element=>element?.group_id));
-    const schemaVersion=usesV7?7:usesV6?6:usesV5?5:usesV4?4:usesV3?3:usesV2?2:1;
-    return validate({format:FORMAT, schema_version:schemaVersion, project:createProject(state.project), books, documents, resources:registry(state.registry),...(usesV7?{project_art_needs_version:1,art_needs:projectArtNeeds}:{})});
+    const usesV8=state.authoringSchemaVersion>=8||projectArtNeeds.some(need=>Array.isArray(need.annotation_refs)&&need.annotation_refs.length>0);
+    const schemaVersion=usesV8?8:usesV7?7:usesV6?6:usesV5?5:usesV4?4:usesV3?3:usesV2?2:1;
+    return validate({format:FORMAT, schema_version:schemaVersion, project:createProject(state.project), books, documents, resources:registry(state.registry),...(usesV7?{project_art_needs_version:1,art_needs:projectArtNeeds}:{}),...(usesV8?{project_art_note_references_version:1,art_needs:projectArtNeeds.map(need=>({...need,annotation_refs:Array.isArray(need.annotation_refs)?need.annotation_refs:[]}))}:{})});
   }
 
   function toEditor(value) {
@@ -382,7 +419,7 @@
 
   function serialize(source) { return JSON.stringify(validate(source), null, 2); }
   function parse(text) { return clone(validate(JSON.parse(text))); }
-  const api = Object.freeze({FORMAT, SCHEMA_VERSION, CACHE_VERSION, createProject, validate, promoteArtNeeds, fromEditor, toEditor, cacheFromEditor, readCache, serialize, parse});
+  const api = Object.freeze({FORMAT, SCHEMA_VERSION, CACHE_VERSION, createProject, validate, promoteArtNeeds, promoteArtNoteReferences, fromEditor, toEditor, cacheFromEditor, readCache, serialize, parse});
   root.HeartspaceDocsAuthoring = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(globalThis);

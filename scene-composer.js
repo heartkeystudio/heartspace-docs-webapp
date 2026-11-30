@@ -839,7 +839,7 @@
     parallaxHover.addEventListener('change',() => render(false));
     parallaxReduced.addEventListener('change',() => render(false));
     panel.addEventListener('scene-art-needs-change',() => render(true));
-    return {render,selectElement(elementId){const state=context();if(!state.presentation.elements.some(item=>item.id===elementId))return false;selectedGroup='';setSelection([elementId]);render();return true;},stopParallaxPreview:() => setParallaxPreview(false)};
+    return {render,selectElement(elementId){const state=context();if(!state.presentation.elements.some(item=>item.id===elementId))return false;selectedAnnotationId='';selectedGroup='';setSelection([elementId]);render();return true;},selectAnnotation(annotationId){const state=context();if(!state.presentation.annotations?.some(item=>item.id===annotationId))return false;selectedAnnotationId=annotationId;selectedGroup='';setSelection([]);render();annotationLayer.querySelector(`[data-annotation-id="${CSS.escape(annotationId)}"]`)?.scrollIntoView?.({block:'nearest',inline:'nearest'});return true;},stopParallaxPreview:() => setParallaxPreview(false)};
   };
   root.HeartspaceSceneComposer = {create};
 })(globalThis);

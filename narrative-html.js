@@ -494,6 +494,9 @@
   const buildHtml = story => {
     // Public players include frozen media, never local project paths or catalog identities.
     story = JSON.parse(JSON.stringify(story,(key,value) => key === 'project_ref' ? undefined : value));
+    // Shared art needs and their references are authoring-only metadata. Player
+    // artifacts must not expose the registry, source identities or descriptions.
+    delete story.art_needs;delete story.project_art_needs_version;delete story.project_art_note_references_version;
     // Scene hierarchy, authoring visibility and edit locks are private authoring
     // controls. The runtime remains flat and continues to use narrative `visible`.
     (story.sequences||[]).forEach(sequence=>{

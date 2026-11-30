@@ -233,8 +233,8 @@ test('C27 v3 authoring controls survive normalization, cache and local re-open w
   const emptied=authoring.toEditor(saved);emptied.documents=[];assert.equal(authoring.fromEditor(emptied).schema_version,3,'A exclusão do último documento apagou a versão opt-in já confirmada.');
 });
 test('C28 future incompatible schema is rejected before the supplied source can be replaced',()=>{
-  const source=makeSource(),original=JSON.stringify(source);source.schema_version=8;
-  assert.throws(()=>authoring.validate(source),/versão autoral incompatível/);assert.equal(JSON.stringify(source),JSON.stringify({...JSON.parse(original),schema_version:8}));
+  const source=makeSource(),original=JSON.stringify(source);source.schema_version=9;
+  assert.throws(()=>authoring.validate(source),/versão autoral incompatível/);assert.equal(JSON.stringify(source),JSON.stringify({...JSON.parse(original),schema_version:9}));
 });
 test('C29 v4 geometric primitives roundtrip through cache and export without losing editable source',()=>{
   const source=makeSource(),p=scene(source);source.schema_version=4;p.scene_primitives_version=1;
@@ -312,6 +312,16 @@ test('B3-04 export retains sketch visuals and removes annotation content and aut
   const saved=authoring.fromEditor(authoring.toEditor(source)),storyValue=fixtures.story(saved),packed=context.HeartspaceNarrativePackage.buildPackage(storyValue).story.sequences[0].presentation,html=extract(context.HeartspaceNarrativeHtml.buildHtml(storyValue)).sequences[0].presentation;
   for(const output of [packed,html]){assert.equal(output.elements[0].type,'sketch');assert.deepEqual(plain(output.elements[0].points),plain(p.elements[0].points));assert.equal(output.annotations,undefined);assert.equal(output.annotations_visible,undefined);assert.equal(output.scene_ink_version,undefined);}
   const publicText=JSON.stringify(packed)+context.HeartspaceNarrativeHtml.buildHtml(storyValue);assert.equal(publicText.includes('private author note'),false);assert.equal(publicText.includes('private-secret-id'),false);
+});
+test('B4.3-02 player HTML and package omit v8 annotation-reference metadata and private notes',()=>{
+  const source=makeSource(),p=scene(source);source.schema_version=7;source.project_art_needs_version=1;source.art_needs=[{id:'need-private',name:'Porta',category:'object',description:'Brief interno'}];
+  p.scene_ink_version=1;p.annotations=[{id:'note-private',type:'note',x:20,y:20,width:20,height:8,color:'#ffffff',text:'Observação confidencial'}];
+  const promoted=authoring.promoteArtNoteReferences(source);promoted.art_needs[0].annotation_refs=[{document_id:'stage0-doc',sequence_id:'room',annotation_id:'note-private'}];
+  const storyValue=fixtures.story(promoted);storyValue.schema_version=8;storyValue.project_art_note_references_version=1;storyValue.art_needs=plain(promoted.art_needs);
+  const html=context.HeartspaceNarrativeHtml.buildHtml(storyValue),packed=context.HeartspaceNarrativePackage.buildPackage(storyValue),htmlData=extract(html),packageData=packed.story;
+  for(const [label,output] of [['html-data',JSON.stringify(htmlData)],['package-data',JSON.stringify(packageData)],['html-source',html],['package-json',JSON.stringify(packed)]]){
+    assert.equal(output.includes('Observação confidencial'),false,`${label}: texto privado vazou`);assert.equal(output.includes('note-private'),false,`${label}: identidade privada vazou (${output.slice(Math.max(0,output.indexOf('note-private')-80),output.indexOf('note-private')+100)})`);assert.equal(output.includes('annotation_refs'),false,`${label}: campos de referência vazaram`);assert.equal(output.includes('project_art_note_references_version'),false,`${label}: marcador v8 vazou`);assert.equal(output.includes('Brief interno'),false,`${label}: ficha privada vazou`);
+  }
 });
 test('B3-05 v6 refuses invalid or excessive strokes and invalid annotation references without altering the source',()=>{
   const source=makeSource(),p=scene(source);source.schema_version=6;p.scene_ink_version=1;p.elements=[{id:'ink',type:'sketch',stroke:'#ffffff',stroke_width:2,points:[{x:0,y:0}]}];const original=JSON.stringify(source);

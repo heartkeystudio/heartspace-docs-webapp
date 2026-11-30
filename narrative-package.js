@@ -40,6 +40,9 @@
   const buildPackage = story => {
     const media = root.HeartspaceNarrativeMedia;
     const packed = JSON.parse(JSON.stringify(story));
+    // The portable player package carries visual occurrences, never the
+    // authoring registry or private annotation references.
+    delete packed.art_needs;delete packed.project_art_needs_version;delete packed.project_art_note_references_version;
     const files = [], seen = new Map();
     const checkedAsset = (value,kind,location = 'recurso') => {
       if (value == null) return null;
