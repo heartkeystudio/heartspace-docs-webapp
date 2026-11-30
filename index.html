@@ -6631,7 +6631,7 @@
         const clean = sceneMomentControls.querySelector('#scene-moment-clean'); clean.hidden = !orphaned.length; clean.disabled = !context.editable;
         updateSceneMotionUi(sceneMotionPlayback);
       };
-      const writeSceneComposition = (expected,presentation) => {
+      const writeSceneComposition = (expected,presentation,writeOptions={}) => {
         const context = sceneMomentContext();
         if (context.key !== expected || !context.editable) return false;
         const sequence = activeNarrativeSequence();
@@ -6643,6 +6643,8 @@
         if(needsV5&&authoringSchemaVersion<5&&!window.confirm('Este documento passará ao formato autoral v5 para preservar objetos nativos e placeholders editáveis. O salvamento será local; a sincronização remota ficará indisponível até haver suporte ao formato v5. Versões anteriores não abrirão o documento e poderão rejeitá-lo por segurança. Cancelar preserva o documento sem alterações. Continuar?'))return false;
         const needsV6=presentation.scene_ink_version===1||presentation.annotations?.length||presentation.elements.some(item=>item.type==='sketch')||presentation.cues.some(cue=>(cue.set||[]).some(item=>item.type==='sketch'));
         if(needsV6&&authoringSchemaVersion<6&&!window.confirm('Este documento passará ao formato autoral v6 para preservar esboços e anotações editáveis. O salvamento será local; a sincronização remota ficará indisponível até haver suporte ao formato v6. Versões anteriores poderão rejeitá-lo por segurança. Cancelar preserva o documento sem alterações. Continuar?'))return false;
+        const needsV9=presentation.visual_representations_version===1||presentation.elements.some(item=>item.visual_representation)||presentation.cues.some(cue=>(cue.set||[]).some(item=>item.visual_representation));
+        if(needsV9&&authoringSchemaVersion<9&&!writeOptions.schemaConfirmed&&!window.confirm('Esta operação passará o documento ao formato autoral v9 para preservar a identidade e a origem das representações visuais. O salvamento será local; versões anteriores poderão rejeitar o documento e a sincronização remota ficará indisponível enquanto v9 não tiver suporte. Cancelar preserva o documento sem alterações. Continuar?'))return false;
         const historyMutation = captureSceneAuthoringMutation(sequence);
         const base = normalizeNarrativePresentation(sequence.presentation);
         if(context.index<0&&Array.isArray(base.annotations)){
@@ -6656,13 +6658,14 @@
         }
         if (context.index < 0) {
           const next=normalizeNarrativePresentation({...presentation,cues:base.cues}),ids=new Set(next.elements.map(item=>item.id));
-          for(const marker of ['layer_groups_version','authoring_controls_version','scene_primitives_version','art_needs_version','scene_ink_version'])if(base[marker]===1)next[marker]=1;
+          for(const marker of ['layer_groups_version','authoring_controls_version','scene_primitives_version','art_needs_version','scene_ink_version','visual_representations_version'])if(base[marker]===1)next[marker]=1;
           if(base.art_needs&&!presentation.art_needs)next.art_needs=base.art_needs;
           if(Array.isArray(base.annotations))next.annotations=base.annotations;
           if(typeof base.annotations_visible==='boolean')next.annotations_visible=base.annotations_visible;
           if(needsV4)next.scene_primitives_version=1;
           if(needsV5)next.art_needs_version=1;
           if(needsV6)next.scene_ink_version=1;
+          if(needsV9)next.visual_representations_version=1;
           if(base.groups?.length||base.layer_groups_version===1)next.groups=(base.groups||[]).map(group=>({...group,element_ids:[...new Set([...group.element_ids,...next.elements.filter(item=>item.group_id===group.id).map(item=>item.id)])].filter(id=>ids.has(id))}));
           sequence.presentation=normalizeNarrativePresentation(next);
         }
@@ -6670,6 +6673,7 @@
           if(needsV4)base.scene_primitives_version=1;
           if(needsV5)base.art_needs_version=1;
           if(needsV6)base.scene_ink_version=1;
+          if(needsV9)base.visual_representations_version=1;
           if(Array.isArray(presentation.art_needs))base.art_needs=presentation.art_needs;
           if(Array.isArray(presentation.annotations))base.annotations=presentation.annotations;
           if(typeof presentation.annotations_visible==='boolean')base.annotations_visible=presentation.annotations_visible;
@@ -6687,6 +6691,7 @@
         if(needsV4)authoringSchemaVersion=Math.max(authoringSchemaVersion,4);
         if(needsV5)authoringSchemaVersion=Math.max(authoringSchemaVersion,5);
         if(needsV6)authoringSchemaVersion=Math.max(authoringSchemaVersion,6);
+        if(needsV9)authoringSchemaVersion=Math.max(authoringSchemaVersion,9);
         commitSceneAuthoringMutation(historyMutation,sequence);
         applyNarrativePresentationPreview(sceneMomentContext().presentation);
         renderSceneMomentControls(); queueSave(); return true;
@@ -6743,6 +6748,7 @@
         pickAsset:(kind,options) => projectAssets.pick(kind,options),describeAsset:projectAssets.describe,
         read:sceneMomentContext,preview:applyNarrativePresentationPreview,write:writeSceneComposition,writeStructure:writeSceneStructure,writeAnimation:writeSceneAnimation,
         artNeedOptions:()=>artNeedRowsProvider?.('project')||[],
+        replaceRepresentation:(expected,presentation,writeOptions)=>writeSceneComposition(expected,presentation,writeOptions),
         artNeedRepresentation:occurrence=>artNeedRepresentationProvider?.(occurrence)||null,
         artNeedLink:(occurrence,identity,selectedNeed)=>selectedNeed?associateArtNeedOccurrence(occurrence,{shared:identity.shared,id:selectedNeed,documentId:identity.documentId,sequenceId:identity.sequenceId}):detachArtNeedOccurrence(occurrence,identity),
         artNeedIndependent:(occurrence,identity)=>makeOccurrenceIndependent(occurrence,identity),

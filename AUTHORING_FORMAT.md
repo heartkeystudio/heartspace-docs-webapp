@@ -4,8 +4,8 @@
 
 Implementado em `authoring-project.js`, integrado à persistência do editor web e
 à entrada desktop. O formato é `heartspace.docs.authoring`, com schemas autorais
-1 e 2. O schema 1 continua sendo escrito quando não há recursos exclusivos de
-v2.
+1 a 9. A escrita permanece opt-in: documentos que não utilizam recursos de uma
+versão superior conservam seu schema de origem.
 O envelope interno de trabalho é `version: 3`. A fatia 2 acrescenta arquivos
 portáteis `.hdocs`, cópias de trabalho em IndexedDB e recuperação entre sessões.
 Um ponteiro pequeno `version: 4` em localStorage indica esse armazenamento;
@@ -329,3 +329,17 @@ O schema v7 acrescenta `project_art_needs_version: 1` e um registro autoral `art
 A consulta pelo painel Recursos agrega necessidades locais e compartilhadas sem alterar a fonte nem evoluir o schema. Em documentos v5/v6, nome, categoria e descrição são editados somente na necessidade da sequência de origem; a ficha permanece local. Em v7, a edição atualiza a identidade no registro do projeto e suas projeções são refletidas nas sequências vinculadas. A interface identifica explicitamente esse alcance e lista ocorrências sem inferir associações.
 
 Uma necessidade independente sem ocorrência pode ser criada no escopo do projeto. Em fontes anteriores a v7, essa operação mostra primeiro a confirmação de compatibilidade e sincronização; cancelamento preserva a fonte e confirmação promove o documento em uma gravação local protegida. O marcador v7 permanece após desfazer essa operação, respeitando a evolução monotônica do formato. A operação de ficha integra o histórico autoral da sessão e usa comparação da revisão local antes da gravação; conflitos não sobrescrevem a versão concorrente e mantêm uma cópia textual da edição rejeitada para recuperação pelo autor. O bloqueio de sincronização remota v2–v7 permanece vigente.
+
+## Referências privadas de anotações — fonte v8 opt-in (B4.3)
+
+O schema v8 acrescenta `project_art_note_references_version: 1` e `annotation_refs` às necessidades compartilhadas do projeto. Cada referência identifica a origem por `{document_id, sequence_id, annotation_id}`; várias necessidades podem referir a mesma anotação e cada necessidade pode referir várias anotações, sem referências duplicadas dentro da mesma ficha. O conteúdo da anotação continua armazenado apenas na sequência de origem. Referências indisponíveis permanecem na fonte e podem voltar a resolver quando a identidade original reaparece. Essas referências e as anotações são privadas de autoria e são omitidas dos artefatos do jogador.
+
+A leitura e consulta não promovem schemas anteriores. A primeira gravação de uma referência em v7 ou inferior requer confirmação explícita, informa incompatibilidade e sincronização, e não altera a fonte em caso de cancelamento. v8 não sofre downgrade automático. Os leitores anteriores que não reconhecem v8 rejeitam os campos protegidos. A sincronização remota de v2–v8 permanece bloqueada sob OI-27; salvamento local não significa sincronização concluída.
+
+## Identidade de representações visuais — fonte v9 opt-in (B5)
+
+O schema v9 acrescenta `project_visual_representations_version: 1`. Uma ocorrência pode conter `visual_representation: {id, kind: "image", asset, origin}`, mantendo separado o ID da ocorrência, seu vínculo a uma necessidade artística e a identidade da representação visual. No primeiro incremento B5, a origem suportada é uma representação nativa (`origin: {id, kind: "native", native_id}`) substituída por uma imagem compatível. A moldura, transformação, âncora, organização, bloqueios, visibilidade, parallax, vínculos narrativos e identidade da ocorrência são mantidos; o enquadramento inicial é `contain`.
+
+O campo de representação é persistido na composição editável e integra o histórico da sessão. A identidade da representação nova e a origem provisória são preservadas junto à ocorrência; a operação de substituição é uma única alteração reversível. O schema v9 só é ativado após a confirmação explícita no fluxo de comparação, sem evolução durante abertura, consulta, navegação ou cancelamento. A remoção posterior da representação não rebaixa automaticamente o schema. `.hdocs` incorpora e valida o conteúdo de imagem; a exportação converte a representação ativa para a imagem visual da ocorrência e elimina os identificadores e metadados privados de autoria.
+
+Leitores anteriores que não reconhecem os campos v9 devem rejeitar o documento em vez de descartá-los. Salvamento de v9 é local; a sincronização remota v2–v9 permanece bloqueada sob OI-27. Essa fundação não introduz substituição coletiva, atualização artística, variantes, integração obrigatória com Canvas nem versionamento artístico avançado.

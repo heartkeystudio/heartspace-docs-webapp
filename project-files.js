@@ -169,7 +169,7 @@
     if (!file?.size || file.size > limits.file) fail('O arquivo está vazio ou é grande demais para abrir neste editor.');
     const packed = JSON.parse(await file.text()); guardTree(packed);
     if (packed?.format !== FORMAT || packed.schema_version !== VERSION || !Array.isArray(packed.assets) || packed.assets.length > limits.assets) fail('Arquivo de projeto não reconhecido ou de versão incompatível. Use um arquivo .hdocs.');
-    root.HeartspaceDocsAuthoring.validate(packed.source);
+    if(!packed.source||packed.source.format!=='heartspace.docs.authoring'||!Array.isArray(packed.source.documents))fail('Arquivo de projeto incompleto. O projeto atual foi preservado.');
     const assets = new Map(); let total = 0, removed = 0;
     for (const asset of packed.assets) {
       if (!/^asset-[1-9][0-9]*$/.test(asset?.id) || assets.has(asset.id)) fail('Identidade de mídia inválida ou repetida.');
@@ -180,7 +180,7 @@
       const blob = await validateAsset(bytes,asset.mime);
       assets.set(asset.id,{blob,base64:asset.base64,mime:asset.mime,localId:`ambience-${root.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`});
     }
-    const source = packed.source, images = new Map(), handled = new WeakSet();
+    const source = packed.source, images = new Map(), handled = new WeakSet(), restoredVisualAssets=new WeakSet();
     const get = id => assets.get(id) || fail('O arquivo referencia uma mídia que não está incluída.');
     for (const document of source.documents) {
       const sanitized = htmlFragment(document.content.body,options.document); removed += sanitized.removed;
@@ -194,7 +194,23 @@
       }
       document.content.body = sanitized.template.innerHTML;
     }
+    const restoreVisualRepresentationAssets=async presentation=>{
+      if(!presentation||typeof presentation!=='object')return;
+      const elements=[...(Array.isArray(presentation.elements)?presentation.elements:[]),...(Array.isArray(presentation.cues)?presentation.cues.flatMap(cue=>Array.isArray(cue.set)?cue.set:[]):[])];
+      for(const element of elements){
+        const asset=element?.visual_representation?.asset;
+        if(!asset?.projectAsset)continue;
+        const bundled=get(asset.projectAsset);
+        if(!bundled.mime.startsWith('image/'))fail('Uma representação visual referencia uma mídia incompatível.');
+        await verifyProjectRef(asset.project_ref,bytesFromBase64(bundled.base64));
+        asset.data=`data:${bundled.mime};base64,${bundled.base64}`;asset.mime=bundled.mime;delete asset.projectAsset;delete asset.src;
+        if(!root.HeartspaceNarrativeMedia.normalize(asset,'image'))fail('Uma representação visual excede o formato ou tamanho suportado pelo editor.');
+        restoredVisualAssets.add(asset);
+      }
+    };
+    for(const document of source.documents||[])for(const sequence of document.narrative?.sequences||[])await restoreVisualRepresentationAssets(sequence.presentation);
     await walk(source,async value => {
+      if(restoredVisualAssets.has(value))return true;
       if (handled.has(value)) return true;
       if (value.texture?.projectAsset) {
         const asset = get(value.texture.projectAsset);

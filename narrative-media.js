@@ -94,6 +94,13 @@
       };
       const nativeIds=['door','window','table','chair','phone','book','key','box','portrait-silhouette','full-body-silhouette','group-silhouette'];
       if(type==='native') normalized.native_id=nativeIds.includes(input.native_id)?input.native_id:'box';
+      if(input.visual_representation&&typeof input.visual_representation==='object'){
+        const raw=input.visual_representation,origin=raw.origin&&typeof raw.origin==='object'?raw.origin:{};
+        const originId=String(origin.id||'').replace(/[^a-z0-9_.-]/gi,'').slice(0,100),representationId=String(raw.id||'').replace(/[^a-z0-9_.-]/gi,'').slice(0,100);
+        const originNativeIds=['door','window','table','chair','phone','book','key','box','portrait-silhouette','full-body-silhouette','group-silhouette'];
+        const asset=normalize(raw.asset,'image',true);
+        if(representationId&&originId&&raw.kind==='image'&&asset&&origin.kind==='native'&&originNativeIds.includes(origin.native_id))normalized.visual_representation={id:representationId,kind:'image',asset,origin:{id:originId,kind:'native',native_id:origin.native_id}};
+      }
       const needId=String(input.art_need_id||'').replace(/[^a-z0-9_.-]/gi,'').slice(0,80);
       if(needId)normalized.art_need_id=needId;
       if (['rectangle','ellipse','line','arrow'].includes(type)) {
@@ -142,14 +149,15 @@
       if (input.scene_primitives_version === 1) result.scene_primitives_version = 1;
       if (input.art_needs_version === 1) result.art_needs_version = 1;
       if (input.scene_ink_version === 1) result.scene_ink_version = 1;
+      if(input.visual_representations_version===1)result.visual_representations_version=1;
       if (Array.isArray(input.art_needs)) result.art_needs=input.art_needs.slice(0,1000).filter(item=>item&&typeof item==='object').map(item=>({
         id:String(item.id||'').replace(/[^a-z0-9_.-]/gi,'').slice(0,80),name:String(item.name||'').slice(0,120),
         category:['object','character','environment','other'].includes(item.category)?item.category:'',description:String(item.description||'').slice(0,2000)
       })).filter(item=>item.id);
       return result;
     };
-    const sceneKeys = Object.keys(sceneState()).filter(key => !['elements','viewport','scene_primitives_version','scene_ink_version','art_needs_version','art_needs'].includes(key));
-    const elementKeys = [...new Set([...Object.keys(element()),'fill','stroke','stroke_width','x1','y1','x2','y2','points','group_id','art_need_id','native_id'])].filter(key => key !== 'id' && !['authoring_visible','locked'].includes(key));
+    const sceneKeys = Object.keys(sceneState()).filter(key => !['elements','viewport','scene_primitives_version','scene_ink_version','art_needs_version','art_needs','visual_representations_version'].includes(key));
+    const elementKeys = [...new Set([...Object.keys(element()),'fill','stroke','stroke_width','x1','y1','x2','y2','points','group_id','art_need_id','native_id','visual_representation'])].filter(key => key !== 'id' && !['authoring_visible','locked'].includes(key));
     const elementId = value => String(value || '').replace(/[^a-z0-9_.-]/gi,'').slice(0,80);
     const idList = value => [...new Set((Array.isArray(value) ? value : []).slice(0,80).map(elementId).filter(Boolean))];
     const motionKeys = ['x','y','width','height','scale','rotation','opacity','anchor_x','anchor_y'];
@@ -211,6 +219,7 @@
       if(input.art_needs_version===1)result.art_needs_version=1;
       if(Array.isArray(input.art_needs))result.art_needs=sceneState(input).art_needs||[];
       if(input.scene_ink_version===1)result.scene_ink_version=1;
+      if(input.visual_representations_version===1)result.visual_representations_version=1;
       if(typeof input.annotations_visible==='boolean')result.annotations_visible=input.annotations_visible;
       if(Array.isArray(input.annotations))result.annotations=input.annotations.slice(0,500).filter(item=>item&&typeof item==='object').map(item=>({
         id:String(item.id||'').replace(/[^a-z0-9_.-]/gi,'').slice(0,80),type:['arrow','note','mark'].includes(item.type)?item.type:'note',
@@ -677,12 +686,14 @@
         elementNodes.forEach((node,id) => { if (!ids.has(id)) { node.remove(); elementNodes.delete(id); } });
         list.forEach((item,index) => {
           let node = elementNodes.get(item.id);
-          if (!node || node.dataset.elementType !== item.type) {
+          const renderKind=item.type==='native'&&item.visual_representation?.kind==='image'?'image':item.type==='native'?'native':(['image','character'].includes(item.type)?'image':(['rectangle','ellipse','line','arrow','sketch'].includes(item.type)?'shape':'text'));
+          if (!node || node.dataset.elementType !== item.type || node.dataset.renderKind!==renderKind) {
             node?.remove(); node = doc.createElement('div'); node.className = 'scene-element';
-            node.dataset.sceneElement = item.id; node.dataset.elementType = item.type;
-            const art = ['image','character'].includes(item.type), shape = ['rectangle','ellipse','line','arrow','sketch'].includes(item.type);
-            const content = shape || item.type==='native' ? doc.createElementNS('http://www.w3.org/2000/svg','svg') : doc.createElement(art ? 'img' : 'div'); content.className = 'scene-element-content';
-            if (shape || item.type==='native') { content.setAttribute('viewBox','0 0 100 100'); content.setAttribute('preserveAspectRatio',item.type==='native'?'xMidYMid meet':'none'); content.setAttribute('aria-hidden','true'); }
+            node.dataset.sceneElement = item.id; node.dataset.elementType = item.type;node.dataset.renderKind=renderKind;
+            const art = ['image','character'].includes(item.type)||Boolean(item.type==='native'&&item.visual_representation?.kind==='image'), shape = ['rectangle','ellipse','line','arrow','sketch'].includes(item.type);
+            const nativeVector=item.type==='native'&&item.visual_representation?.kind!=='image';
+            const content = shape || nativeVector ? doc.createElementNS('http://www.w3.org/2000/svg','svg') : doc.createElement(art ? 'img' : 'div'); content.className = 'scene-element-content';
+            if (shape || nativeVector) { content.setAttribute('viewBox','0 0 100 100'); content.setAttribute('preserveAspectRatio',item.type==='native'?'xMidYMid meet':'none'); content.setAttribute('aria-hidden','true'); }
             if (art) { content.alt = ''; content.draggable = false; content.addEventListener('error',() => { content.hidden = true; refreshInteractions(); options.onImageIssue?.('Uma imagem da composição não pôde ser exibida.'); }); }
             node.append(content); objects.append(node); elementNodes.set(item.id,node);
           }
@@ -711,6 +722,10 @@
                 content.append(make('polygon',{points,fill:item.stroke}));
               }
             }
+          } else if(item.type==='native'&&item.visual_representation?.kind==='image'){
+            const src=source(item.visual_representation.asset,'image');
+            if(content.getAttribute('src')!==src){if(src)content.src=src;else content.removeAttribute('src');content.hidden=!src;}
+            Object.assign(content.style,{objectFit:'contain',objectPosition:`${item.focus_x}% ${item.focus_y}%`});
           } else if(item.type==='native'){
             const ns='http://www.w3.org/2000/svg',make=(name,attrs)=>{const child=doc.createElementNS(ns,name);Object.entries(attrs).forEach(([key,value])=>child.setAttribute(key,String(value)));return child;};
             content.replaceChildren();content.setAttribute('viewBox','0 0 100 100');content.setAttribute('preserveAspectRatio','xMidYMid meet');content.setAttribute('aria-hidden','true');
@@ -806,7 +821,7 @@
         finalElements = new Map(value.elements.map(item => [item.id,item]));
         const nextBackground = source(value.background,'image');
         const nextPortrait = value.elements.some(item => item.type === 'character') ? '' : source(character?.portrait,'image');
-      container.dataset.sceneArtwork = String(Boolean(nextBackground || nextPortrait || value.elements.some(item => item.visible && item.opacity > 0 && (['rectangle','ellipse','line','arrow','button'].includes(item.type) || item.type === 'text' && item.text || item.type === 'image' && source(item.asset,'image') || item.type === 'character' && source(options.characters?.().find(candidate => candidate.id === item.character_id)?.portrait,'image')))));
+      container.dataset.sceneArtwork = String(Boolean(nextBackground || nextPortrait || value.elements.some(item => item.visible && item.opacity > 0 && (['rectangle','ellipse','line','arrow','button'].includes(item.type) || item.type === 'text' && item.text || item.type === 'image' && source(item.asset,'image') || item.type === 'native' && source(item.visual_representation?.asset,'image') || item.type === 'character' && source(options.characters?.().find(candidate => candidate.id === item.character_id)?.portrait,'image')))));
         container.dataset.dialogueVisible = String(value.dialogue_visible);
         updateElements(value.elements);
         const nextMusic = source(value.music,'audio');

@@ -90,7 +90,7 @@
           <small data-interaction-help></small>
           <small>O clique fica ativo quando a história chega ao bloco de escolha indicado. Destinos, condições e efeitos são os da opção original. As opções em texto continuam disponíveis. Regiões são transparentes na apresentação; suas bordas aparecem apenas aqui.</small>
         </div></details>
-        <div data-type="art" class="scene-element-actions"><button type="button" data-action="replace">Trocar imagem</button><button type="button" data-action="project-replace">Recurso do projeto…</button></div><small data-type="art" data-asset-description></small>
+        <div data-type="art" class="scene-element-actions"><button type="button" data-action="replace">Trocar imagem</button><button type="button" data-action="project-replace">Recurso do projeto…</button></div><div data-type="native" class="scene-element-actions"><button type="button" data-action="replace-native">Substituir placeholder por imagem…</button></div><small data-type="art" data-asset-description></small>
         <div class="scene-element-actions"><button type="button" data-preset="20">Esquerda</button><button type="button" data-preset="50">Centro</button><button type="button" data-preset="80">Direita</button></div>
         <div class="scene-element-grid">
           <label>X (%)<input data-field="x" type="number" min="-100" max="200" step="0.1"></label><label>Y (%)<input data-field="y" type="number" min="-100" max="200" step="0.1"></label>
@@ -166,6 +166,23 @@
       selected = selectedIds.size === 1 ? [...selectedIds][0] : '';
     };
     const interactionSelect = panel.querySelector('[data-interaction-choice]');
+    const replacementDialog=doc.createElement('dialog');replacementDialog.className='scene-representation-compare';replacementDialog.setAttribute('aria-labelledby','scene-representation-title');replacementDialog.innerHTML='<form method="dialog"><h2 id="scene-representation-title">Comparar representação</h2><div class="scene-representation-pair"><section><h3>Representação atual</h3><div data-current-representation></div></section><section><h3>Imagem proposta</h3><img data-proposed-representation alt="Prévia da imagem escolhida"></section></div><p data-representation-description></p><p data-representation-compatibility></p><div class="scene-element-actions"><button type="button" data-representation-cancel>Cancelar</button><button type="button" data-representation-confirm>Confirmar e substituir</button></div></form>';
+    Object.assign(replacementDialog.style,{maxWidth:'min(720px, calc(100vw - 32px))',width:'100%',border:'1px solid #59636e',borderRadius:'10px',background:'#171a1d',color:'#f1f3f5',padding:'20px'});
+    const compareStyle=doc.createElement('style');compareStyle.textContent='.scene-representation-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.scene-representation-pair section{min-width:0}.scene-representation-pair [data-current-representation],.scene-representation-pair img{box-sizing:border-box;width:100%;height:220px;display:flex;align-items:center;justify-content:center;object-fit:contain;background:#0b0d0f;border:1px solid #ffffff25}.scene-representation-pair [data-current-representation]>*{max-width:100%;max-height:100%}.scene-representation-compare h2{font-size:1.15rem}.scene-representation-compare h3{font-size:.95rem}.scene-representation-compare p{line-height:1.5}.scene-representation-compare form{display:grid;gap:10px}.scene-representation-compare::backdrop{background:#000b}@media(max-width:520px){.scene-representation-pair{grid-template-columns:1fr}.scene-representation-pair [data-current-representation],.scene-representation-pair img{height:150px}}';doc.head.append(compareStyle);doc.body.append(replacementDialog);
+    let replacementPending=null,replacementObjectUrl='';
+    const closeReplacement=()=>{if(replacementDialog.open)replacementDialog.close();if(replacementObjectUrl){win.URL.revokeObjectURL(replacementObjectUrl);replacementObjectUrl='';}replacementPending=null;};
+    replacementDialog.querySelector('[data-representation-cancel]').addEventListener('click',closeReplacement);
+    replacementDialog.addEventListener('cancel',event=>{event.preventDefault();closeReplacement();});
+    replacementDialog.querySelector('[data-representation-confirm]').addEventListener('click',()=>{
+      const pending=replacementPending;if(!pending)return;
+      if(context().key!==pending.key||!context().editable){status.textContent='A composição mudou durante a comparação. A substituição foi cancelada.';closeReplacement();return;}
+      const current=media.presentation(context().presentation),target=current.elements.find(item=>item.id===pending.id);
+      if(!target||target.type!=='native'||target.visual_representation||authoringFlags(context().base||context().presentation,(media.presentation(context().base||context().presentation).elements||[]).find(item=>item.id===pending.id)||target).locked){status.textContent='O placeholder mudou ou está bloqueado. Nenhuma alteração foi aplicada.';closeReplacement();return;}
+      const next=media.presentation(current);next.visual_representations_version=1;next.elements=next.elements.map(item=>item.id===pending.id?media.element({...item,fit:'contain',visual_representation:{id:inkId('visual-representation'),kind:'image',asset:pending.asset,origin:{id:inkId('visual-origin'),kind:'native',native_id:item.native_id}}}):item);
+      const written=options.replaceRepresentation?.(pending.key,next,{schemaConfirmed:true});
+      if(written){status.textContent='Imagem aplicada com enquadramento Conter. A ocorrência, seus vínculos narrativos e a origem provisória foram preservados.';closeReplacement();render();}
+      else status.textContent='A substituição não foi aplicada. O estado anterior foi preservado.';
+    });
     const renderInteractions = () => {
       const state = context(), item = getItem(state), nodes = state.nodes || [];
       interactionSelect.replaceChildren(new Option('Sem ação',''));
@@ -338,7 +355,8 @@
       selected = selectedIds.size === 1 ? [...selectedIds][0] : '';
       const active = getItem(state);
       const authoringBase=media.presentation(state.base||state.presentation),activeBase=authoringBase.elements.find(item=>item.id===active?.id),activeLocked=Boolean(activeBase&&authoringFlags(authoringBase,activeBase).locked);
-      panel.querySelector('[data-asset-description]').textContent = active?.asset ? options.describeAsset?.(active.asset) || active.asset.name : '';
+      const currentVisualAsset=active?.visual_representation?.asset||active?.asset;
+      panel.querySelector('[data-asset-description]').textContent = currentVisualAsset ? options.describeAsset?.(currentVisualAsset) || currentVisualAsset.name : '';
       list.replaceChildren(...value.elements.slice().reverse().map(item => new Option(`${item.visible ? '' : '◌ '}${item.name}`,item.id)));
       list.multiple = true; [...list.options].forEach(option => { option.selected = selectedIds.has(option.value); }); list.disabled = !value.elements.length;
       drawLayerTree(media.presentation(state.base || state.presentation),state.editable);
@@ -373,6 +391,7 @@
       }
       panel.querySelectorAll('[data-type]').forEach(node => { node.hidden = !active || (node.dataset.type === 'art' ? !['image','character'].includes(active.type) : !node.dataset.type.split(' ').includes(active.type)); });
       panel.querySelector('[data-action=replace]').hidden = active?.type !== 'image';
+      panel.querySelector('[data-action=replace-native]').hidden = active?.type !== 'native'||Boolean(active?.visual_representation);
       authoredControls.forEach(control => { if (control) control.disabled = !state.editable||activeLocked; });
       ['up','down','duplicate','remove'].forEach(action => { panel.querySelector(`[data-action=${action}]`).disabled = !state.editable || !active || activeLocked || (action === 'up' && value.elements.at(-1)?.id === selected) || (action === 'down' && value.elements[0]?.id === selected); });
       renderMotionEditor(populate);
@@ -647,7 +666,7 @@
         })();
         return;
       }
-      if (action === 'image' || action === 'replace') { uploadIntent = {key:state.key,id:action === 'replace' ? selected : ''}; upload.click(); return; }
+      if (action === 'image' || action === 'replace' || action==='replace-native') { uploadIntent = {key:state.key,id:action === 'replace'||action==='replace-native' ? selected : '',replaceNative:action==='replace-native'}; upload.click(); return; }
       if (['character','text','button','hotspot','rectangle','ellipse','line','arrow'].includes(action)) { add(action); return; }
       if (index < 0) return;
       if (action === 'remove') { value.elements.splice(index,1); setSelection([]); }
@@ -680,7 +699,15 @@
       try {
         const asset = await media.readFile(file,'image',{purpose:'background'}), state = context();
         if (state.key !== intent.key || !state.editable) return;
-        if (intent.id) {
+        if(intent.replaceNative){
+          const target=media.presentation(state.presentation).elements.find(item=>item.id===intent.id);
+          if(!target||target.type!=='native'||target.visual_representation||authoringFlags(state.base||state.presentation,(media.presentation(state.base||state.presentation).elements||[]).find(item=>item.id===target.id)||target).locked)return;
+          const comparison=replacementDialog.querySelector('[data-current-representation]'),oldNode=surface.querySelector(`[data-scene-element="${win.CSS?.escape?win.CSS.escape(target.id):target.id}"] .scene-element-content`),candidate=replacementDialog.querySelector('[data-proposed-representation]');
+          comparison.replaceChildren();if(oldNode)comparison.append(oldNode.cloneNode(true));else comparison.textContent=target.name||target.native_id||'Placeholder nativo';
+          const src=media.source(asset,'image');candidate.src=src;replacementDialog.querySelector('[data-representation-description]').textContent=`A imagem será contida na moldura atual, sem deformação. Posição, dimensão, escala, rotação, âncora, grupos, bloqueio, visibilidade, parallax, necessidade artística, regiões e vínculos narrativos da ocorrência serão mantidos.`;
+          replacementDialog.querySelector('[data-representation-compatibility]').textContent=state.schemaVersion<9?'Ao confirmar, este documento passará ao formato autoral v9 para preservar a identidade da representação. O salvamento será local; versões anteriores poderão rejeitar o documento e a sincronização remota ficará indisponível enquanto v9 não tiver suporte. Cancelar preserva o formato e a composição.':'A substituição será salva localmente. A sincronização remota permanece indisponível para este formato.';
+          replacementPending={key:state.key,id:intent.id,asset};replacementDialog.showModal();
+        } else if (intent.id) {
           if (!media.presentation(state.presentation).elements.some(item => item.id === intent.id)) return;
           setSelection([intent.id]); change({asset},true); status.textContent = '';
         } else add('image',asset);

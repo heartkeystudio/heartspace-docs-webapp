@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const FORMAT = 'heartspace.docs.authoring';
-  const SCHEMA_VERSION = 8;
+  const SCHEMA_VERSION = 9;
   const CACHE_VERSION = 3;
   const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const string = value => typeof value === 'string' ? value : '';
@@ -176,10 +176,27 @@
     }
   }
 
+  function validateVisualRepresentations(presentation,schemaVersion) {
+    const baseItems=Array.isArray(presentation.elements)?presentation.elements:[],baseTypes=new Map(baseItems.map(item=>[item?.id,item?.type]));
+    const items=[...baseItems,...(presentation.cues||[]).flatMap(cue=>Array.isArray(cue.set)?cue.set:[])];
+    const hasMarker=presentation.visual_representations_version!==undefined;
+    const uses=hasMarker||items.some(item=>item?.visual_representation!==undefined);
+    if(hasMarker&&presentation.visual_representations_version!==1)fail('versão das representações visuais inválida.');
+    if(uses&&schemaVersion<9)fail('identidades de representações visuais exigem a versão autoral 9. O conteúdo existente foi preservado.');
+    if(schemaVersion>=9&&uses&&!hasMarker)fail('representações visuais sem marcador de versão.');
+    const ids=new Map();
+    for(const item of items){
+      const rep=item?.visual_representation;if(rep===undefined)continue;
+      if(!object(rep)||!id(rep.id)||rep.id.length>100||rep.kind!=='image'||!object(rep.asset)||typeof rep.asset.data!=='string'||!/^data:image\/(png|jpeg|webp);base64,/i.test(rep.asset.data)||typeof rep.asset.mime!=='string'||!['image/png','image/jpeg','image/webp'].includes(rep.asset.mime)||!object(rep.origin)||!id(rep.origin.id)||rep.origin.id.length>100||rep.origin.kind!=='native'||!['door','window','table','chair','phone','book','key','box','portrait-silhouette','full-body-silhouette','group-silhouette'].includes(rep.origin.native_id))fail('identidade ou conteúdo da representação visual inválido.');
+      const signature=JSON.stringify(rep),prior=ids.get(rep.id);if(prior&&prior!==signature)fail('uma identidade de representação visual possui conteúdos diferentes.');ids.set(rep.id,signature);
+      if((item.type||baseTypes.get(item.id))!=='native')fail('a representação visual substituída não corresponde à ocorrência provisória original.');
+    }
+  }
+
   // This is a format/relationship check, not an HTML sanitizer or an authorization check.
   function validate(source) {
     if (!object(source) || source.format !== FORMAT) fail('formato autoral não reconhecido.');
-    if (![1,2,3,4,5,6,7,8].includes(source.schema_version)) fail('versão autoral incompatível; o conteúdo existente deve ser preservado.');
+    if (![1,2,3,4,5,6,7,8,9].includes(source.schema_version)) fail('versão autoral incompatível; o conteúdo existente deve ser preservado.');
     if(source.schema_version<7&&(own(source,'project_art_needs_version')||own(source,'art_needs')))fail('registro compartilhado de necessidades artísticas exige a versão autoral 7. O conteúdo existente foi preservado.');
     if(source.schema_version>=7&&(source.project_art_needs_version!==1||!Array.isArray(source.art_needs)||source.art_needs.length>10000))fail('registro compartilhado de necessidades artísticas v7 inválido.');
     const projectNeedsById=new Map();
@@ -189,6 +206,8 @@
     }
     if(source.schema_version<8&&source.project_art_note_references_version!==undefined)fail('referências de anotações artísticas exigem a versão autoral 8. O conteúdo existente foi preservado.');
     if(source.schema_version>=8&&source.project_art_note_references_version!==1)fail('registro de referências de anotações v8 inválido.');
+    if(source.schema_version<9&&source.project_visual_representations_version!==undefined)fail('identidades de representações visuais exigem a versão autoral 9. O conteúdo existente foi preservado.');
+    if(source.schema_version>=9&&source.project_visual_representations_version!==1)fail('registro de representações visuais v9 inválido.');
     if (!object(source.project) || !id(source.project.id) || typeof source.project.name !== 'string') fail('identidade do projeto inválida.');
     if (!Array.isArray(source.books) || !Array.isArray(source.documents) || !object(source.resources)) fail('estrutura autoral incompleta.');
     const books = new Map(), documents = new Set();
@@ -225,6 +244,7 @@
         validateScenePrimitives(sequence.presentation,source.schema_version);
         validateArtNeeds(sequence.presentation,source.schema_version,source.art_needs);
         validateSceneInk(sequence.presentation,source.schema_version);
+        validateVisualRepresentations(sequence.presentation,source.schema_version);
         sequences.add(sequence.id);
       }
     }
@@ -337,7 +357,9 @@
     const usesV2=state.authoringSchemaVersion>=2||presentations.some(presentation=>presentation.layer_groups_version===1||(presentation.groups||[]).length||(presentation.elements||[]).some(element=>element?.group_id));
     const usesV8=state.authoringSchemaVersion>=8||projectArtNeeds.some(need=>Array.isArray(need.annotation_refs)&&need.annotation_refs.length>0);
     const schemaVersion=usesV8?8:usesV7?7:usesV6?6:usesV5?5:usesV4?4:usesV3?3:usesV2?2:1;
-    return validate({format:FORMAT, schema_version:schemaVersion, project:createProject(state.project), books, documents, resources:registry(state.registry),...(usesV7?{project_art_needs_version:1,art_needs:projectArtNeeds}:{}),...(usesV8?{project_art_note_references_version:1,art_needs:projectArtNeeds.map(need=>({...need,annotation_refs:Array.isArray(need.annotation_refs)?need.annotation_refs:[]}))}:{})});
+    const usesV9=state.authoringSchemaVersion>=9||presentations.some(presentation=>presentation.visual_representations_version===1||(presentation.elements||[]).some(item=>item?.visual_representation)||(presentation.cues||[]).some(cue=>(cue.set||[]).some(item=>item?.visual_representation)));
+    const finalSchemaVersion=usesV9?9:schemaVersion;
+    return validate({format:FORMAT, schema_version:finalSchemaVersion, project:createProject(state.project), books, documents, resources:registry(state.registry),...(usesV7?{project_art_needs_version:1,art_needs:projectArtNeeds}:{}),...(usesV8?{project_art_note_references_version:1,art_needs:projectArtNeeds.map(need=>({...need,annotation_refs:Array.isArray(need.annotation_refs)?need.annotation_refs:[]}))}:{}),...(usesV9?{project_visual_representations_version:1}:{})});
   }
 
   function toEditor(value) {
