@@ -67,6 +67,8 @@
     .nav-section { margin:22px 0 18px; }
     .nav-section[hidden] { display:none; }
     .section-heading-row { display:flex; align-items:center; gap:4px; margin-bottom:7px; }
+    .section-heading-row.inbox-heading .section-heading { min-width:0; gap:7px; padding-inline:8px; font-size:9px; letter-spacing:.04em; white-space:nowrap; }
+    .section-heading-row.inbox-heading .inbox-label { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     .section-heading { display:flex; align-items:center; gap:7px; flex:1; width:100%; min-height:28px; padding:4px 8px; color:#8b8b8b; background:none; text-align:left; font-size:10px; font-weight:780; letter-spacing:.1em; text-transform:uppercase; }
     .section-heading .chevron { color:var(--quiet); font-size:11px; }
     .add-button { width:28px; height:28px; margin-bottom:4px; border-radius:6px; color:#c4c4c4; background:transparent; font-size:18px; }
@@ -1478,6 +1480,12 @@
     .folder-documents > .collection-planning-link { margin-bottom:0; }
     .folder-documents > .collection-planning-link::before { top:13px; }
     .folder-documents > .collection-planning-link:last-child::after { height:13px; }
+    /* Inbox and recent items use the same quiet tree cues as library contents. */
+    #document-list,#notebook-list,#recent-list { margin-left:6px; padding:0 0 4px 17px; gap:0; }
+    #document-list > .tree-entry,#notebook-list > .tree-entry,#recent-list > .tree-item--recent { position:relative; }
+    #document-list > .tree-entry::before,#notebook-list > .tree-entry::before,#recent-list > .tree-item--recent::before { content:''; position:absolute; top:17px; left:-17px; width:13px; border-top:1px solid #ffffff18; pointer-events:none; }
+    #document-list > .tree-entry::after,#notebook-list > .tree-entry::after,#recent-list > .tree-item--recent::after { content:''; position:absolute; top:0; bottom:0; left:-17px; border-left:1px solid #ffffff18; pointer-events:none; }
+    #document-list > .tree-entry.tree-entry--last::after,#notebook-list > .tree-entry.tree-entry--last::after,#recent-list > .tree-item--recent.tree-item--last::after { bottom:auto; height:17px; }
     .chapter-navigation { gap:0; padding-top:0; padding-bottom:0; }
     .chapter-range-leaves { margin-left:10px; padding-left:8px; }
     .chapter-navigation > *,.chapter-range-leaves > * { position:relative; }
@@ -1656,7 +1664,7 @@
       <div class="topbar-content">
         <div class="topbar-left"><div class="brand" aria-label="HeartSpace Docs"><img class="brand-mark" src="./assets/docs/heartspace_logo.svg" alt=""><span class="brand-wordmark" aria-hidden="true"><span class="brand-product">Docs</span><span class="brand-suite"><span>H</span><span>E</span><span>A</span><span>R</span><span>T</span><span>S</span><span>P</span><span>A</span><span>C</span><span>E</span></span></span></div><button class="mobile-nav-toggle" id="mobile-nav-toggle" type="button" aria-label="Abrir navegação" aria-expanded="false" aria-controls="sidebar">☰</button><span class="crumb">Workspace</span><span class="crumb">/</span><select id="project-picker" class="project-picker" aria-label="Projeto ativo" hidden></select><span class="crumb"><strong>Guia de produção</strong></span></div>
         <nav class="work-area-nav" id="work-area-nav" aria-label="Áreas de trabalho">
-          <div class="work-area-switcher" role="group" aria-label="Tarefa atual"><button type="button" data-work-area="writing" aria-pressed="true"><img src="./assets/docs/paper.svg" alt=""><span>Escrever</span></button><button type="button" data-work-area="history" aria-pressed="false"><img src="./assets/docs/storybook.svg" alt=""><span>História</span></button><button type="button" data-work-area="translation" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h12M9 3v2m4 0c-1 6-5 9-10 11m2-8c1 3 4 6 8 8m1 5 4-11 4 11m-6.5-4h5"/></svg><span>Tradução</span></button><button type="button" data-work-area="scene" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5m8-5v5m-6 4 5 2-5 3z"/></svg><span>Cena</span></button></div>
+          <div class="work-area-switcher" role="group" aria-label="Tarefa atual"><button type="button" data-work-area="writing" aria-pressed="true"><img src="./assets/docs/paper.svg" alt=""><span>Escrever</span></button><button type="button" data-work-area="history" aria-pressed="false"><img src="./assets/docs/storybook.svg" alt=""><span>História</span></button><button type="button" data-work-area="translation" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h12M9 3v2m4 0c-1 6-5 9-10 11m2-8c1 3 4 6 8 8m1 5 4-11 4 11m-6.5-4h5"/></svg><span>Tradução</span></button><button type="button" data-work-area="scene" aria-pressed="false"><img src="./assets/docs/scene.svg" alt=""><span>Cena</span></button></div>
           <span class="work-area-context" id="work-area-context">Escrever</span>
         </nav>
         <div class="topbar-right"><span class="save-state icon-tooltip" id="save-state" tabindex="0" data-tooltip="Salvo neste dispositivo" title="Salvo neste dispositivo" aria-label="Salvo neste dispositivo"><span class="save-dot"></span>Salvo</span><span class="transfer-status" id="transfer-status" role="status" aria-live="polite"></span><span class="document-presence" id="document-presence" title="Pessoas neste documento"></span><span class="document-activity" id="document-activity" title="Atividade do documento"></span><details class="actions-menu" id="actions-menu"><summary aria-label="Mais ações do documento">Ações</summary><div class="actions-menu-popover"><div class="actions-menu-group work-area-utilities" role="group" aria-label="Área de trabalho"><button type="button" id="work-area-issues" title="Ver pendências do projeto">Pendências</button><button type="button" id="work-area-split" aria-pressed="false" hidden>Dividir área</button><div id="work-area-story-actions" hidden></div></div><div class="actions-menu-group" role="group" aria-label="Estrutura do documento"><button type="button" id="narrative-open">Produção</button><button type="button" id="book-preview-open">Prévia do livro</button><button type="button" id="book-scene-break">Separador de cena…</button><button type="button" id="book-illustration-edit">Compor ilustração…</button><button type="button" id="footnote-insert">Nota de rodapé…</button><button type="button" id="save-template">Salvar como template</button></div><div class="actions-menu-group" role="group" aria-label="Arquivo e publicação"><button type="button" id="new-local-project">Novo projeto local…</button><button type="button" id="open-local-project">Abrir projeto…</button><button type="button" id="save-local-project-as">Salvar projeto como…</button><button type="button" id="recover-local-project">Recuperar projeto…</button><button type="button" id="connect-heartspace">Conectar ao HeartSpace</button><button type="button" id="sync-refresh" hidden>Atualizar</button><button type="button" id="import-markdown">Importar .md</button><button type="button" id="export-markdown">Exportar .md</button><button type="button" class="publish-menu-item">Publicar no HeartSpace</button></div><div class="actions-menu-group" role="group" aria-label="Sessão"><button type="button" id="sign-out" hidden>Deslogar</button></div></div></details><input id="markdown-file" type="file" accept=".md,.markdown,text/markdown,text/plain" hidden><input id="image-file" type="file" accept="image/png,image/jpeg,image/webp" hidden><button class="top-button icon-only icon-tooltip" type="button" id="clean-writing-toggle" aria-pressed="false" aria-label="Ativar escrita limpa" data-tooltip="Escrita limpa" title="Ocultar indicadores e decorações da folha"><img src="./assets/docs/writing_clean.svg" alt=""></button><button class="top-button icon-only icon-tooltip" type="button" id="focus-toggle" aria-pressed="false" aria-label="Ativar modo Zen" data-tooltip="Modo Zen"><img src="./assets/docs/fitscreen.svg" alt=""></button></div>
@@ -1671,23 +1679,23 @@
         <nav class="favorite-list" id="favorite-list" aria-label="Documentos favoritos"></nav>
       </section>
       <section class="nav-section">
-        <div class="section-heading-row"><button class="section-heading" type="button" aria-expanded="true" aria-controls="folder-list"><span class="chevron">⌄</span><img class="section-icon" src="./assets/docs/library.svg" alt=""> Bibliotecas</button><button class="add-button icon-tooltip" id="add-folder" type="button" aria-label="Criar livro ou prancheta" data-tooltip="Nova biblioteca"><img src="./assets/docs/add.svg" alt=""></button></div>
+        <div class="section-heading-row"><button class="section-heading" type="button" aria-expanded="true" aria-controls="folder-list"><span class="chevron">⌄</span><img class="section-icon" src="./assets/docs/library.svg" alt=""> Biblioteca</button><button class="add-button icon-tooltip" id="add-folder" type="button" aria-label="Criar livro ou prancheta" data-tooltip="Novo livro ou prancheta"><img src="./assets/docs/add.svg" alt=""></button></div>
         <nav class="folder-tree" id="folder-list" aria-label="Pastas da biblioteca"></nav>
       </section>
       <section class="nav-section">
-        <div class="section-heading-row"><button class="section-heading" type="button" aria-expanded="true" aria-controls="document-list"><span class="chevron">⌄</span> Caixa de entrada</button><button class="add-button icon-tooltip" id="add-doc" type="button" aria-label="Criar documento" data-tooltip="Novo documento"><img src="./assets/docs/add.svg" alt=""></button><button class="quick-doc-button icon-tooltip" id="fast-doc" type="button" aria-label="Anotação rápida" data-tooltip="Anotação rápida"><img src="./assets/docs/fast.svg" alt=""></button></div>
+        <div class="section-heading-row inbox-heading"><button class="section-heading" type="button" aria-expanded="true" aria-controls="document-list"><span class="chevron">⌄</span><img class="section-icon" src="./assets/docs/inbox.svg" alt="" aria-hidden="true"><span class="inbox-label">Caixa de entrada</span></button><button class="add-button icon-tooltip" id="add-doc" type="button" aria-label="Criar documento" data-tooltip="Novo documento"><img src="./assets/docs/add.svg" alt=""></button><button class="quick-doc-button icon-tooltip" id="fast-doc" type="button" aria-label="Anotação rápida" data-tooltip="Anotação rápida"><img src="./assets/docs/fast.svg" alt=""></button></div>
         <nav class="tree" id="document-list" aria-label="Documentos"></nav>
       </section>
       <section class="nav-section">
-        <div class="section-heading-row"><button class="section-heading" type="button" aria-expanded="true" aria-controls="notebook-list"><span class="chevron">⌄</span> Anotações</button><button class="add-button icon-tooltip" id="add-notebook" type="button" aria-label="Criar anotação" data-tooltip="Criar anotação"><img src="./assets/docs/add.svg" alt=""></button></div>
+        <div class="section-heading-row"><button class="section-heading" type="button" aria-expanded="true" aria-controls="notebook-list"><span class="chevron">⌄</span><img class="section-icon" src="./assets/docs/notes.svg" alt="" aria-hidden="true"> Anotações</button><button class="add-button icon-tooltip" id="add-notebook" type="button" aria-label="Criar anotação" data-tooltip="Criar anotação"><img src="./assets/docs/add.svg" alt=""></button></div>
         <nav class="tree" id="notebook-list" aria-label="Anotações"></nav>
       </section>
       <section class="nav-section">
-        <button class="section-heading" type="button" aria-expanded="true" aria-controls="recent-list"><span class="chevron">⌄</span> Recentes</button>
+        <button class="section-heading" type="button" aria-expanded="true" aria-controls="recent-list"><span class="chevron">⌄</span><img class="section-icon" src="./assets/docs/time.svg" alt="" aria-hidden="true"> Recentes</button>
         <nav class="tree" id="recent-list" aria-label="Documentos recentes"></nav>
       </section>
       <section class="nav-section" id="tags-section">
-        <button class="section-heading" type="button" aria-expanded="true" aria-controls="tag-list"><span class="chevron">⌄</span> Tags</button>
+        <button class="section-heading" type="button" aria-expanded="true" aria-controls="tag-list"><span class="chevron">⌄</span><img class="section-icon" src="./assets/docs/tags.svg" alt="" aria-hidden="true"> Tags</button>
         <nav class="tag-tree" id="tag-list" aria-label="Tags dos documentos"></nav>
       </section>
       <section class="nav-section" id="backlinks-section" hidden>
@@ -1711,7 +1719,7 @@
     <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
     <div class="project-tools-edge" role="group" aria-label="Ferramentas do projeto">
       <button class="project-library-open" id="project-library-open" type="button" aria-label="Abrir biblioteca do projeto" aria-controls="narrative-dialog" aria-expanded="false" title="Biblioteca do projeto · Personagens, variáveis e glossário">
-        <img src="./assets/docs/library.svg" width="20" height="20" alt="">
+        <img src="./assets/docs/data_bank.svg" width="20" height="20" alt="">
       </button>
     </div>
 
@@ -2438,7 +2446,9 @@
         const trashedDocuments = documents.filter(record => record.trashedAt).sort((a, b) => b.trashedAt.localeCompare(a.trashedAt));
         const indicator = document.createElement('div'); indicator.className = 'tree-drop-indicator'; indicator.hidden = true; indicator.setAttribute('aria-hidden', 'true');
         const inboxDocuments = visibleDocuments.filter(record => !record.folderId);
-        documentList.replaceChildren(...inboxDocuments.map(record => renderItem(record)), indicator);
+        const inboxEntries = inboxDocuments.map(record => renderItem(record));
+        inboxEntries.at(-1)?.classList.add('tree-entry--last');
+        documentList.replaceChildren(...inboxEntries, indicator);
         folderList.replaceChildren(...libraryFolders.map(folder => {
           const records = visibleDocuments.filter(record => record.folderId === folder.id);
           const entry = document.createElement('div'); entry.className = 'folder-entry'; entry.dataset.folderId = folder.id;
@@ -2446,7 +2456,7 @@
           const heading = document.createElement('button'); heading.type = 'button'; heading.className = 'folder-heading'; heading.dataset.folderId = folder.id; heading.setAttribute('aria-expanded', String(folder.expanded)); heading.title = `${folder.layout === 'canvas' ? 'Prancheta' : 'Livro'} · Clique para expandir · botão direito para configurar`;
           const chevron = document.createElement('span'); chevron.className = 'folder-chevron'; chevron.textContent = folder.expanded ? '⌄' : '›';
           const icon = document.createElement('span'); icon.className = 'folder-icon';
-          const folderImage = document.createElement('img'); folderImage.src = folder.layout === 'canvas' ? './assets/docs/interface.svg' : './assets/docs/storybook.svg'; folderImage.alt = ''; icon.append(folderImage);
+          const folderImage = document.createElement('img'); folderImage.src = folder.layout === 'canvas' ? './assets/docs/clipboard.svg' : './assets/docs/storybook.svg'; folderImage.alt = ''; icon.append(folderImage);
           const name = document.createElement('span'); name.className = 'folder-name'; name.textContent = folder.name;
           const count = document.createElement('small'); count.textContent = String(records.length);
           heading.append(chevron, icon, name, count);
@@ -2472,8 +2482,12 @@
           headingRow.append(heading, createChapter, actionsButton); entry.append(headingRow, items); return entry;
         }));
         if (!libraryFolders.length) folderList.replaceChildren(Object.assign(document.createElement('div'), { className: 'library-empty', textContent: 'Crie um livro ou prancheta para organizar capítulos e seções.' }));
-        notebookList.replaceChildren(...visibleNotebooks.map(record => renderItem(record)));
-        recentList.replaceChildren(...visibleRecords.sort((a, b) => b.savedAt.localeCompare(a.savedAt)).slice(0, 5).map(record => renderItem(record, true)));
+        const notebookEntries = visibleNotebooks.map(record => renderItem(record));
+        notebookEntries.at(-1)?.classList.add('tree-entry--last');
+        notebookList.replaceChildren(...notebookEntries);
+        const recentEntries = visibleRecords.sort((a, b) => b.savedAt.localeCompare(a.savedAt)).slice(0, 5).map(record => renderItem(record, true));
+        recentEntries.at(-1)?.classList.add('tree-item--last');
+        recentList.replaceChildren(...recentEntries);
         const favoriteRecords = visibleRecords.filter(record => record.favorite).sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
         document.querySelector('#favorites-section').hidden = favoriteRecords.length === 0;
         favoriteList.replaceChildren(...favoriteRecords.map(record => {
@@ -6750,8 +6764,11 @@
         read:sceneMomentContext,preview:applyNarrativePresentationPreview,write:writeSceneComposition,writeStructure:writeSceneStructure,writeAnimation:writeSceneAnimation,
         artNeedOptions:()=>artNeedRowsProvider?.('project')||[],
         artRepresentations:()=>authoringArtRepresentations,
+        artRepresentationUsage:representationId=>artRepresentationUsage(authoringCache().source,representationId),
+        artRepresentationContexts:(occurrence,sourceRepresentationId,targetRepresentationId)=>artRepresentationContexts(occurrence,sourceRepresentationId,targetRepresentationId),
         makeRepresentationIndependent:(occurrence,representationId)=>makeOccurrenceRepresentationIndependent(occurrence,representationId),
         applyArtRepresentation:(occurrence,representationId,fit)=>applyArtRepresentation(occurrence,representationId,fit),
+        applyArtRepresentationCollectively:(sourceRepresentationId,targetRepresentationId,selectedOccurrences)=>applyArtRepresentationCollectively(sourceRepresentationId,targetRepresentationId,selectedOccurrences),
         representationViewport:gameViewport,
         createAndApplyRepresentation:(occurrence,asset,fit)=>createAndApplyArtRepresentation(occurrence,asset,fit),
         returnToProvisional:occurrence=>returnToProvisional(occurrence),
@@ -10199,26 +10216,29 @@
         else if(sourceVersion>=7){next.schema_version=state.schemaVersion;delete next.project_art_needs_version;delete next.art_needs;next=HeartspaceDocsAuthoring.promoteArtNeeds(next);}
         return HeartspaceDocsAuthoring.validate(next);
       };
-      const settleArtNeedWrite=async(draft=null)=>{
+      const settleArtNeedWrite=async(draft=null,{allowUnrelatedConcurrent=false}={})=>{
         finishSceneTextEdit();await waitForLocalWrites();
-        if(storageKey&&authoringSourceBaseline){const durable=await HeartspaceDocsProjectStorage.read(storageKey),current=durable?.current?.cache?.source;if(!current||JSON.stringify(current)!==authoringSourceBaseline){artNeedsStaleConflict={draft:cloneAuthoringValue(draft||{}),context:JSON.stringify([storageKey,projectContextEpoch,currentProjectId,authoringProject.id,activeDocumentId])};setSaveStatus('Conflito de ficha artística · edição preservada nesta tela','pending');throw Object.assign(new Error('O projeto foi alterado em outra janela. Sua edição foi preservada nesta tela; copie o rascunho abaixo antes de recarregar.'),{draft:cloneAuthoringValue(draft||{})});}}
+        let concurrentCache=null;
+        if(storageKey&&authoringSourceBaseline){const durable=await HeartspaceDocsProjectStorage.read(storageKey),current=durable?.current?.cache?.source;if(!current||JSON.stringify(current)!==authoringSourceBaseline){if(allowUnrelatedConcurrent&&JSON.stringify(authoringCache().source)===authoringSourceBaseline)concurrentCache=durable?.current?.cache||null;else{artNeedsStaleConflict={draft:cloneAuthoringValue(draft||{}),context:JSON.stringify([storageKey,projectContextEpoch,currentProjectId,authoringProject.id,activeDocumentId])};setSaveStatus('Conflito de ficha artística · edição preservada nesta tela','pending');throw Object.assign(new Error('O projeto foi alterado em outra janela. Sua edição foi preservada nesta tela; copie o rascunho abaixo antes de recarregar.'),{draft:cloneAuthoringValue(draft||{})});}}}
         clearTimeout(saveTimer);pendingEditorSave=false;
         const activeRecord=documents.find(record=>record.id===activeDocumentId);if(activeRecord){const next={title:title.textContent.trim()||'Sem título',subtitle:subtitle.value,body:serializeEditorBody(),titleAlign:['left','center','right','justify'].includes(title.dataset.align)?title.dataset.align:'left',subtitleAlign:['left','center','right','justify'].includes(subtitle.style.textAlign)?subtitle.style.textAlign:'left'},changed=Object.entries(next).some(([key,value])=>activeRecord[key]!==value);Object.assign(activeRecord,next);if(changed){activeRecord.savedAt=new Date().toISOString();if(currentProjectId){activeRecord.dirty=true;activeRecord.editRevision+=1;dirtyDocumentIds.add(activeRecord.id);}}}
         updateCount();
         if(!authoringSourceBaseline&&storageKey){await writeLibraryCache(authoringCache());await waitForLocalWrites();}
+        return concurrentCache;
       };
-      const persistArtNeedSource=async(nextSource,expectedState,draft,{settled=false}={})=>{
+      const persistArtNeedSource=async(nextSource,expectedState,draft,{settled=false,baseCache=null,expectedSource=null}={})=>{
         if(!storageKey)throw new Error('A gravação local do projeto não está disponível.');
         const contextKey=JSON.stringify([storageKey,projectContextEpoch,currentProjectId,authoringProject.id,activeDocumentId]);
         if(!settled)await settleArtNeedWrite(draft);
         if(contextKey!==JSON.stringify([storageKey,projectContextEpoch,currentProjectId,authoringProject.id,activeDocumentId]))throw new Error('O projeto ou documento mudou durante a edição. Abra a ficha novamente.');
         const currentCache=authoringCache(),currentState=captureArtNeedState(currentCache.source);
-        if(!artNeedStateEqual(currentState,expectedState))throw new Error('A ficha mudou nesta janela. Atualize a consulta antes de salvar.');
-        const nextCache={...currentCache,source:nextSource};
+        if(baseCache){if(JSON.stringify(currentCache.source)!==authoringSourceBaseline||!expectedSource||JSON.stringify(baseCache.source)!==expectedSource)throw new Error('A ficha ou os dados duráveis mudaram durante a operação. Nenhuma alteração foi aplicada.');}
+        else if(!artNeedStateEqual(currentState,expectedState))throw new Error('A ficha mudou nesta janela. Atualize a consulta antes de salvar.');
+        const nextCache={...(baseCache||currentCache),source:nextSource};
         if(nextSource.schema_version>=10)nextCache.workspace={...(nextCache.workspace||{}),documents:(nextCache.workspace?.documents||[]).map(item=>({...item,sync:{...(item.sync||{}),dirty:true,syncError:'Este projeto usa uma estrutura que ainda não pode ser sincronizada. As alterações permanecem salvas neste dispositivo.'}}))};
         const restored=HeartspaceDocsAuthoring.readCache(nextCache);
         if(!authoringSourceBaseline){await writeLibraryCache(currentCache);await waitForLocalWrites();}
-        const key=storageKey,baseline=authoringSourceBaseline;
+        const key=storageKey,baseline=expectedSource??authoringSourceBaseline;
         try{
           await HeartspaceDocsProjectStorage.writeIfSourceUnchanged(key,nextCache,baseline);
           try{localStorage.setItem(key,JSON.stringify({version:4,store:'heartspace-docs-projects-v1'}));}catch(_){}
@@ -10247,7 +10267,19 @@
         return {next,needId};
       };
       const artRepresentationUsage=(source,representationId)=>{
-        const found=new Map();for(const record of source.documents||[])for(const sequence of record.narrative?.sequences||[]){const items=[...(sequence.presentation?.elements||[]),...(sequence.presentation?.cues||[]).flatMap(cue=>cue.set||[])];for(const item of items)if(item.visual_representation_id===representationId){const key=JSON.stringify([record.id,sequence.id,item.id]);if(!found.has(key))found.set(key,{documentId:record.id,documentTitle:record.title||'Documento',sequenceId:sequence.id,sequenceTitle:sequence.title||'Sequência',elementId:item.id,elementName:item.name||item.id});}}return [...found.values()];
+        const found=new Map();
+        for(const record of source.documents||[])for(const sequence of record.narrative?.sequences||[]){
+          const presentation=sequence.presentation||{},baseById=new Map((presentation.elements||[]).map(item=>[item.id,item])),groups=new Map((presentation.groups||[]).map(group=>[group.id,group])),nodesById=new Map();
+          try{const root=document.createElement('div');root.innerHTML=record.content?.body||record.body||'';collectNarrativeNodesFromRoot(root,false,sequence.id).map(entry=>entry.node).filter(node=>node.sequence_id===sequence.id).forEach(node=>nodesById.set(node.id,node));}catch(_){}
+          const effectiveLocked=item=>{let locked=item?.locked===true,parent=item?.group_id||'',seen=new Set();while(parent&&groups.has(parent)&&!seen.has(parent)){seen.add(parent);const group=groups.get(parent);locked=locked||group.locked===true;parent=group.parent_id||'';}return locked;};
+          const ensure=item=>{const key=JSON.stringify([record.id,sequence.id,item.id]);if(!found.has(key))found.set(key,{documentId:record.id,documentTitle:record.title||'Documento',sequenceId:sequence.id,sequenceTitle:sequence.title||'Sequência',elementId:item.id,elementName:item.name||item.id,needId:item.art_need_id||baseById.get(item.id)?.art_need_id||'',affectedStates:[],inheritedMoments:[],preservedMoments:[],locked:false});return found.get(key);};
+          for(const item of presentation.elements||[]){if(item.visual_representation_id!==representationId)continue;const row=ensure(item);row.affectedStates.push('Composição base');row.locked=row.locked||effectiveLocked(item);}
+          for(const cue of presentation.cues||[]){const cueItems=new Map((cue.set||[]).map(item=>[item.id,item]));for(const base of presentation.elements||[]){if(base.visual_representation_id!==representationId)continue;const patch=cueItems.get(base.id),label=nodesById.get(cue.block_id)?.title||nodesById.get(cue.block_id)?.prompt||cue.block_id,row=ensure(base);if(patch?.visual_representation_id&&patch.visual_representation_id!==representationId){row.preservedMoments.push(`${label} · outra representação`);}else if(!cue.remove?.includes(base.id)){if(patch?.visual_representation_id===representationId)row.affectedStates.push(`Momento: ${label}`);else row.inheritedMoments.push(label);}row.locked=row.locked||effectiveLocked(base)||effectiveLocked(patch);}
+            for(const item of cue.set||[]){const base=baseById.get(item.id);if(item.visual_representation_id===representationId&&base?.visual_representation_id!==representationId){const row=ensure(item);row.affectedStates.push(`Momento: ${nodesById.get(cue.block_id)?.title||nodesById.get(cue.block_id)?.prompt||cue.block_id}`);row.locked=row.locked||effectiveLocked(base)||effectiveLocked(item);}}
+            if(cue.reset)for(const item of presentation.elements||[])if(item.visual_representation_id===representationId){const row=ensure(item);row.inheritedMoments.push(nodesById.get(cue.block_id)?.title||nodesById.get(cue.block_id)?.prompt||cue.block_id);row.locked=row.locked||effectiveLocked(item);}
+          }
+        }
+        return [...found.values()];
       };
       const artRepresentationsForNeed=needId=>{const source=authoringCache().source;if(source.schema_version<10)return [];return (source.art_representations||[]).filter(rep=>rep.art_need_id===needId).map(rep=>({...cloneAuthoringValue(rep),occurrences:artRepresentationUsage(source,rep.id)}));};
       const allArtRepresentations=()=>{const source=authoringCache().source;return source.schema_version>=10?(source.art_representations||[]).map(rep=>({...cloneAuthoringValue(rep),occurrences:artRepresentationUsage(source,rep.id)})):[];};
@@ -10321,6 +10353,87 @@
         for(const item of entry.items){if(item.locked)throw new Error('A ocorrência está bloqueada. Desbloqueie-a antes de aplicar outra representação.');if(!item.visual_representation_origin&&item.type==='native')item.visual_representation_origin={kind:'native',native_id:item.native_id,name:item.name||item.native_id};item.visual_representation_id=representation.id;if(mode==='cover')item.fit='cover';else if(mode==='contain')item.fit='contain';else resizeOccurrenceToRepresentation(item,representation.asset,dimensions);}
         await commitArtRepresentationChange(before,next,{occurrence,representation:representationId,apply:true,fit:mode},{targets,historyBefore});return true;
       };
+      const applyArtRepresentationCollectively=async(sourceRepresentationId,targetRepresentationId,selectedOccurrences)=>{
+        if(artNeedsStaleConflict)throw new Error('Há uma edição protegida por conflito. Copie o rascunho antes de recarregar.');
+        if(desktopBlocked||authoringStorageError||(currentProjectId&&!canEditProject({capabilities:projectCapabilities})))throw new Error('O projeto não permite editar as representações agora. Nenhuma alteração foi aplicada.');
+        if(artNeedHistoryBusy)throw new Error('Aguarde a conclusão da operação artística atual.');
+        artNeedHistoryBusy=true;
+        const appRoot=document.querySelector('.app'),wasInert=appRoot?.inert||false;
+        if(appRoot)appRoot.inert=true;
+        try{
+        const operationContext=JSON.stringify([storageKey,projectContextEpoch,currentProjectId,authoringProject.id,activeDocumentId]);
+        const durableCache=await settleArtNeedWrite({collectiveReplacement:true,sourceRepresentationId,targetRepresentationId,selectedOccurrences},{allowUnrelatedConcurrent:true});
+        if(operationContext!==JSON.stringify([storageKey,projectContextEpoch,currentProjectId,authoringProject.id,activeDocumentId]))throw new Error('O projeto ou documento mudou durante a preparação. Nenhuma substituição foi aplicada.');
+        const source=authoringCache().source;if(source.schema_version<10)throw new Error('As representações artísticas ainda não estão disponíveis para esta composição.');
+        const expected=captureArtNeedState(source),original=source.art_representations?.find(item=>item.id===sourceRepresentationId),replacement=source.art_representations?.find(item=>item.id===targetRepresentationId);
+        if(!original||!replacement)throw new Error('Uma das representações foi removida. Atualize a consulta antes de continuar.');
+        if(original.id===replacement.id)throw new Error('Escolha uma representação diferente da origem.');
+        const asset=HeartspaceNarrativeMedia.normalize(replacement.asset,'image');if(!asset)throw new Error('A imagem escolhida não está disponível. O projeto permanece inalterado.');
+        const selected=[...new Map((selectedOccurrences||[]).map(item=>[artNeedOccurrenceKey(item),item])).values()];if(!selected.length)throw new Error('Selecione ao menos uma ocorrência. Nenhuma alteração foi aplicada.');
+        const next=cloneAuthoringValue(source),changes=[],allUses=artRepresentationUsage(source,sourceRepresentationId),allowed=new Set(allUses.map(artNeedOccurrenceKey));
+        if(selected.some(item=>!allowed.has(artNeedOccurrenceKey(item))))throw new Error('Uma ocorrência selecionada não utiliza mais esta representação. Atualize a consulta antes de continuar.');
+        const dimensions=await readRepresentationDimensions(asset),sourceRepNeed=original.art_need_id||'',targetRepNeed=replacement.art_need_id||'';
+        if(operationContext!==JSON.stringify([storageKey,projectContextEpoch,currentProjectId,authoringProject.id,activeDocumentId]))throw new Error('O projeto ou documento mudou durante a preparação. Nenhuma substituição foi aplicada.');
+        for(const occurrence of selected){
+          const currentRows=artRepresentationUsage(source,sourceRepresentationId),use=currentRows.find(item=>artNeedOccurrenceKey(item)===artNeedOccurrenceKey(occurrence));
+          if(!use)throw new Error('Uma ocorrência selecionada deixou de usar a representação de origem. Nenhuma alteração foi aplicada.');
+          if(use.locked)throw new Error(`“${use.elementName}” está bloqueada, individualmente ou por um grupo superior. Desbloqueie-a ou remova-a da seleção.`);
+          const sourceEntry=artNeedItemsForOccurrence(source,occurrence),entry=artNeedItemsForOccurrence(next,occurrence),direct=artRepresentationStateTargets(source,occurrence,sourceRepresentationId);
+          if(!entry||!sourceEntry||!direct.length)throw new Error(`Não foi possível localizar todos os estados de “${use.elementName}”. Nenhuma alteração foi aplicada.`);
+          const needIds=new Set(sourceEntry.items.map(item=>item.art_need_id||'').filter(Boolean));
+          if(targetRepNeed&&[...needIds].some(id=>id!==targetRepNeed))throw new Error(`A representação escolhida pertence a outra necessidade e não pode ser aplicada a “${use.elementName}”.`);
+          if(sourceRepNeed&&[...needIds].some(id=>id!==sourceRepNeed))throw new Error(`A ocorrência “${use.elementName}” não está vinculada à necessidade da representação de origem.`);
+          for(const target of direct){
+            const sourceItem=findArtRepresentationStateTarget(source,target),item=findArtRepresentationStateTarget(next,target);if(!item||!sourceItem)throw new Error(`Um estado narrativo de “${use.elementName}” foi removido. Nenhuma alteração foi aplicada.`);
+            const sourceRecord=source.documents.find(row=>row.id===target.documentId),sourceSequence=sourceRecord?.narrative?.sequences?.find(row=>row.id===target.sequenceId),baseItem=sourceSequence?.presentation?.elements?.find(candidate=>candidate.id===target.elementId),lockItem=target.blockId&&baseItem?{...baseItem,...sourceItem}:sourceItem;
+            if(artRepresentationItemLocked(sourceSequence?.presentation,lockItem))throw new Error(`Um estado de “${use.elementName}” está bloqueado por um controle individual ou de grupo. Nenhuma alteração foi aplicada.`);
+            const beforeFields=captureArtRepresentationFields(sourceItem),mode=occurrence.fit||'contain';
+            if(!['contain','cover','resize'].includes(mode))throw new Error('O enquadramento selecionado não é válido.');
+            if(!item.visual_representation_origin&&(sourceItem.type==='native'||baseItem?.type==='native')&&(original.origin?.kind==='native'||sourceItem.native_id||baseItem?.native_id))item.visual_representation_origin=cloneAuthoringValue(original.origin?.kind==='native'?original.origin:{kind:'native',native_id:sourceItem.native_id||baseItem.native_id,name:sourceItem.name||baseItem?.name||original.origin?.name||'Representação provisória'});
+            item.visual_representation_id=targetRepresentationId;
+            let expectedGeometry=null;
+            if(mode==='cover'||mode==='contain')item.fit=mode;
+            else{
+              const effectiveBefore=artRepresentationEffectiveState(source,target);if(!effectiveBefore)throw new Error(`Não foi possível consultar a geometria de “${use.elementName}”. Nenhuma alteração foi aplicada.`);
+              expectedGeometry=captureArtRepresentationGeometry(effectiveBefore);const geometry=cloneAuthoringValue(effectiveBefore);
+              resizeOccurrenceToRepresentation(geometry,asset,dimensions);
+              for(const field of ['x','y','width','height','fit'])if(Object.prototype.hasOwnProperty.call(geometry,field)&&(!target.blockId||Object.prototype.hasOwnProperty.call(item,field)||geometry[field]!==effectiveBefore?.[field]))item[field]=geometry[field];
+            }
+            const afterFields=captureArtRepresentationFields(item);if(!artRepresentationFieldsEqual(beforeFields,afterFields))changes.push({documentId:target.documentId,sequenceId:target.sequenceId,elementId:target.elementId,blockId:target.blockId,before:beforeFields,after:afterFields,changedFields:changedArtRepresentationFields(beforeFields,afterFields),...(expectedGeometry?{expectedGeometry}:{})});
+          }
+        }
+        if(!changes.length)return false;
+        const owner=captureNarrativeHistoryOwner();if(!owner)throw new Error('Não foi possível vincular a operação ao histórico da sessão atual. Nenhuma alteração foi aplicada.');
+        if(durableCache){
+          const durableSource=durableCache.source,latestOriginal=durableSource?.art_representations?.find(item=>item.id===sourceRepresentationId),latestReplacement=durableSource?.art_representations?.find(item=>item.id===targetRepresentationId);
+          if(durableSource?.schema_version<10||JSON.stringify(latestOriginal)!==JSON.stringify(original)||JSON.stringify(latestReplacement)!==JSON.stringify(replacement))throw new Error('Uma das representações ou o projeto mudou em outra janela. Atualize a ficha antes de substituir.');
+          const latestUses=artRepresentationUsage(durableSource,sourceRepresentationId),latestUseKeys=new Set(latestUses.map(artNeedOccurrenceKey));
+          if(selected.some(item=>!latestUseKeys.has(artNeedOccurrenceKey(item))||latestUses.find(use=>artNeedOccurrenceKey(use)===artNeedOccurrenceKey(item))?.locked))throw new Error('Uma ocorrência selecionada mudou ou ficou bloqueada em outra janela. Atualize a ficha; nenhuma ocorrência foi alterada.');
+          for(const occurrence of selected){
+            const currentTargets=artRepresentationStateTargets(durableSource,occurrence,sourceRepresentationId),currentKeys=new Set(currentTargets.map(item=>JSON.stringify([item.documentId,item.sequenceId,item.elementId,item.blockId||'']))),expectedKeys=new Set(changes.filter(item=>item.documentId===occurrence.documentId&&item.sequenceId===occurrence.sequenceId&&item.elementId===occurrence.elementId).map(item=>JSON.stringify([item.documentId,item.sequenceId,item.elementId,item.blockId||''])));
+            if(currentKeys.size!==expectedKeys.size||[...currentKeys].some(key=>!expectedKeys.has(key)))throw new Error('Os estados narrativos de uma ocorrência mudaram em outra janela. Atualize a ficha antes de substituir.');
+            const latestEntry=artNeedItemsForOccurrence(durableSource,occurrence);if(!latestEntry)throw new Error('Uma ocorrência selecionada foi removida em outra janela. Nenhuma alteração foi aplicada.');
+            const latestNeedIds=new Set(latestEntry.items.map(item=>item.art_need_id||'').filter(Boolean));if(targetRepNeed&&[...latestNeedIds].some(id=>id!==targetRepNeed)||sourceRepNeed&&[...latestNeedIds].some(id=>id!==sourceRepNeed))throw new Error('A associação artística de uma ocorrência mudou em outra janela. Atualize a ficha antes de substituir.');
+          }
+          const merged=cloneAuthoringValue(durableSource);
+          for(const change of changes){
+            const target={documentId:change.documentId,sequenceId:change.sequenceId,elementId:change.elementId,blockId:change.blockId||''},item=findArtRepresentationStateTarget(merged,target),latestItem=findArtRepresentationStateTarget(durableSource,target),keys=change.changedFields||changedArtRepresentationFields(change.before,change.after);
+            if(!item||!latestItem||!artRepresentationFieldsMatch(latestItem,change.before,keys))throw new Error('Um dos campos afetados mudou em outra janela. A substituição integral foi cancelada e os dados atuais foram preservados.');
+            if(change.expectedGeometry){const effective=artRepresentationEffectiveState(durableSource,target);if(!effective||!artRepresentationFieldsEqual(captureArtRepresentationGeometry(effective),change.expectedGeometry))throw new Error('A geometria de um estado selecionado mudou em outra janela. A substituição integral foi cancelada.');}
+            assignArtRepresentationFields(item,change.after,keys);
+          }
+          const cacheBase={...authoringCache(),source:durableSource};
+          await persistArtNeedSource(HeartspaceDocsAuthoring.validate(merged),expected,{collectiveReplacement:true,sourceRepresentationId,targetRepresentationId,selectedOccurrences:selected},{settled:true,baseCache:cacheBase,expectedSource:JSON.stringify(durableSource)});
+        }else await persistArtNeedSource(HeartspaceDocsAuthoring.validate(next),expected,{collectiveReplacement:true,sourceRepresentationId,targetRepresentationId,selectedOccurrences:selected},{settled:true});
+        const mutation={context:owner.context,documentId:owner.documentId,session:owner.session.generation,visit:owner.visit,kind:'art-representation-collective',representationId:sourceRepresentationId,targetRepresentationId,representationChanges:changes,selectedOccurrences:selected.map(({documentId,sequenceId,elementId})=>({documentId,sequenceId,elementId}))};
+        if(!appendAuthoringEntry(mutation,owner))throw new Error('A substituição foi salva, mas a sessão mudou antes de anexar o histórico. Reabra a Cena antes de continuar.');
+        return true;
+        }finally{
+          if(appRoot)appRoot.inert=wasInert;
+          artNeedHistoryBusy=false;
+          document.querySelector('.scene-workspace-composer')?.dispatchEvent(new CustomEvent('scene-art-needs-change',{bubbles:true}));
+        }
+      };
       const createAndApplyArtRepresentation=async(occurrence,asset,fit='contain')=>{
         if(artNeedsStaleConflict)throw new Error('Há uma edição protegida por conflito. Copie o rascunho antes de recarregar.');
         const normalized=HeartspaceNarrativeMedia.normalize(asset,'image');if(!normalized)throw new Error('A imagem não está disponível em um formato compatível. O projeto foi preservado.');
@@ -10363,6 +10476,18 @@
         const cue=presentation.cues?.flatMap(item=>item.set||[]).find(item=>item.id===occurrence?.elementId);
         return cue?cloneAuthoringValue(cue):null;
       };
+      const artRepresentationContexts=(occurrence,sourceRepresentationId,targetRepresentationId)=>{
+        const source=authoringCache().source,record=source.documents?.find(item=>item.id===occurrence?.documentId),sequence=record?.narrative?.sequences?.find(item=>item.id===occurrence?.sequenceId);if(!sequence)return [];
+        const presentation=sequence.presentation||{},root=document.createElement('div');root.innerHTML=record.content?.body||record.body||'';
+        const nodes=collectNarrativeNodesFromRoot(root,false,sequence.id).map(entry=>entry.node).filter(node=>node.sequence_id===sequence.id),states=[{index:-1,label:'Composição inicial'}];
+        for(const cue of presentation.cues||[]){const index=nodes.findIndex(node=>node.id===cue.block_id);if(index>=0)states.push({index,label:nodes[index]?.title||nodes[index]?.prompt||`Momento ${index+1}`});}
+        const representations=new Map((source.art_representations||[]).map(item=>[item.id,item])),unique=new Map();
+        for(const state of states){const resolved=HeartspaceNarrativeMedia.resolveScene(presentation,nodes,state.index),target=resolved.elements.find(item=>item.id===occurrence.elementId);if(!target)continue;const identity=JSON.stringify([state.index,target.visual_representation_id||'',target.fit||'']);if(unique.has(identity))continue;unique.set(identity,true);
+          const elements=resolved.elements.map(item=>{const copy=cloneAuthoringValue(item),id=copy.visual_representation_id||copy.visual_representation?.id||'',isTarget=item.id===occurrence.elementId&&id===sourceRepresentationId,representation=isTarget?representations.get(targetRepresentationId):representations.get(id);if(representation?.asset){if(['image','character'].includes(copy.type))copy.asset=cloneAuthoringValue(representation.asset);else if(copy.type==='native')copy.visual_representation={id:representation.id,kind:'image',asset:cloneAuthoringValue(representation.asset)};}return copy;});
+          states[states.indexOf(state)]={...state,presentation:{...cloneAuthoringValue(resolved),elements},target:cloneAuthoringValue(target),affected:Boolean(target.visual_representation_id===sourceRepresentationId||target.visual_representation?.id===sourceRepresentationId),representationId:target.visual_representation_id||target.visual_representation?.id||''};
+        }
+        return states.filter(state=>state.presentation);
+      };
       const artNeedLocation=(source,identity)=>{
         const document=(source.documents||[]).find(item=>item.id===identity.documentId),sequence=document?.narrative?.sequences?.find(item=>item.id===identity.sequenceId),needs=sequence?.presentation?.art_needs||[],index=needs.findIndex(item=>item.id===identity.id);
         if(index<0)return null;
@@ -10375,6 +10500,18 @@
         const matches=item=>item?.id===occurrence.elementId;
         const base=(sequence.presentation?.elements||[]).find(matches),cues=(sequence.presentation?.cues||[]).flatMap(cue=>cue.set||[]).filter(matches);
         return base||cues.length?{document,sequence,items:[...(base?[base]:[]),...cues]}:null;
+      };
+      const artRepresentationStateTargets=(source,occurrence,representationId)=>{
+        const document=(source.documents||[]).find(item=>item.id===occurrence.documentId),sequence=document?.narrative?.sequences?.find(item=>item.id===occurrence.sequenceId);if(!sequence)return [];
+        const matches=item=>item?.id===occurrence.elementId&&item.visual_representation_id===representationId,targets=[];
+        const base=(sequence.presentation?.elements||[]).find(matches);if(base)targets.push({documentId:document.id,sequenceId:sequence.id,elementId:base.id,blockId:'',item:base});
+        for(const cue of sequence.presentation?.cues||[])for(const item of cue.set||[])if(matches(item))targets.push({documentId:document.id,sequenceId:sequence.id,elementId:item.id,blockId:cue.block_id,item});
+        return targets;
+      };
+      const artRepresentationItemLocked=(presentation,item)=>{
+        const groups=new Map((presentation?.groups||[]).map(group=>[group.id,group]));let locked=item?.locked===true,parent=item?.group_id||'',seen=new Set();
+        while(parent&&groups.has(parent)&&!seen.has(parent)){seen.add(parent);const group=groups.get(parent);locked=locked||group.locked===true;parent=group.parent_id||'';}
+        return locked;
       };
       const artNeedOccurrenceKey=occurrence=>JSON.stringify([occurrence.documentId,occurrence.sequenceId,occurrence.elementId]);
       const annotationIdentityKey=reference=>JSON.stringify([reference.documentId||reference.document_id,reference.sequenceId||reference.sequence_id,reference.annotationId||reference.annotation_id]);
@@ -10397,6 +10534,34 @@
       };
       artNeedRowsProvider=artNeedRows;artNeedRepresentationProvider=artNeedRepresentation;sceneComposer.render();
       const rememberArtNeedHistory=(before,after,geometryTargets=[],owner=null)=>{const mutation={...(owner?{context:owner.context,documentId:owner.documentId,session:owner.session.generation,visit:owner.visit}:rememberNarrativeMutation()),kind:'art-need',stateBefore:before,stateAfter:after,geometryTargets:cloneAuthoringValue(geometryTargets)};return appendAuthoringEntry(mutation,owner);};
+      const artRepresentationHistoryFields=['visual_representation_id','visual_representation_origin','fit','x','y','width','height'];
+      const artRepresentationGeometryFields=['x','y','width','height','scale','rotation','anchor_x','anchor_y','fit','focus_x','focus_y'];
+      const captureArtRepresentationFields=item=>Object.fromEntries(artRepresentationHistoryFields.map(field=>[field,Object.prototype.hasOwnProperty.call(item||{},field)?{present:true,value:cloneAuthoringValue(item[field])}:{present:false}]));
+      const captureArtRepresentationGeometry=item=>Object.fromEntries(artRepresentationGeometryFields.map(field=>[field,Object.prototype.hasOwnProperty.call(item||{},field)?{present:true,value:cloneAuthoringValue(item[field])}:{present:false}]));
+      const artRepresentationFieldsEqual=(left,right)=>JSON.stringify(left)===JSON.stringify(right);
+      const changedArtRepresentationFields=(before,after)=>Object.keys(before||{}).filter(field=>!artRepresentationFieldsEqual(before[field],after?.[field]));
+      const artRepresentationFieldsMatch=(item,fields,keys=Object.keys(fields||{}))=>{const current=captureArtRepresentationFields(item);return keys.every(field=>artRepresentationFieldsEqual(current[field],fields?.[field]));};
+      const assignArtRepresentationFields=(item,fields,keys=Object.keys(fields||{}))=>{for(const field of keys){const state=fields?.[field];if(state?.present)item[field]=cloneAuthoringValue(state.value);else delete item[field];}};
+      const findArtRepresentationStateTarget=(source,entry)=>{
+        const record=source.documents?.find(item=>item.id===entry.documentId),sequence=record?.narrative?.sequences?.find(item=>item.id===entry.sequenceId);if(!sequence)return null;
+        if(!entry.blockId)return sequence.presentation?.elements?.find(item=>item.id===entry.elementId)||null;
+        return sequence.presentation?.cues?.find(cue=>cue.block_id===entry.blockId)?.set?.find(item=>item.id===entry.elementId)||null;
+      };
+      const artRepresentationEffectiveState=(source,target)=>{
+        if(!target.blockId)return findArtRepresentationStateTarget(source,target);
+        const record=source.documents?.find(item=>item.id===target.documentId),sequence=record?.narrative?.sequences?.find(item=>item.id===target.sequenceId);if(!sequence)return null;
+        const root=document.createElement('div');root.innerHTML=record.content?.body||record.body||'';
+        const nodes=collectNarrativeNodesFromRoot(root,false,sequence.id).map(value=>value.node).filter(node=>node.sequence_id===sequence.id),index=nodes.findIndex(node=>node.id===target.blockId);if(index<0)return null;
+        return HeartspaceNarrativeMedia.resolveScene(sequence.presentation,nodes,index).elements.find(item=>item.id===target.elementId)||null;
+      };
+      const applyArtRepresentationCollectiveHistory=async(mutation,redo,source,durableCache=null)=>{
+        const durableSource=durableCache?.source||source,next=cloneAuthoringValue(durableSource),expected=redo?'before':'after',desired=redo?'after':'before';
+        if(durableSource?.schema_version<10){statusMessage('O documento atual não contém mais as representações desta operação. O histórico foi preservado.','pending');return false;}
+        for(const entry of mutation.representationChanges||[]){const item=findArtRepresentationStateTarget(next,entry),keys=entry.changedFields||changedArtRepresentationFields(entry.before,entry.after);if(!item||!artRepresentationFieldsMatch(item,entry[expected],keys)){statusMessage('Não foi possível alterar esta substituição: um dos campos afetados mudou desde a operação. Os dados atuais foram preservados.','pending');return false;}}
+        for(const entry of mutation.representationChanges||[]){const item=findArtRepresentationStateTarget(next,entry),keys=entry.changedFields||changedArtRepresentationFields(entry.before,entry.after);assignArtRepresentationFields(item,entry[desired],keys);}
+        try{const currentState=captureArtNeedState(durableSource),validated=HeartspaceDocsAuthoring.validate(next),baseCache=durableCache?{...authoringCache(),source:durableSource}:null;await persistArtNeedSource(validated,currentState,{history:true,representation:mutation.representationId},{settled:true,...(durableCache?{baseCache,expectedSource:JSON.stringify(durableSource)}:{})});return true;}
+        catch(error){statusMessage(error.message||'Não foi possível salvar a reversão da substituição. Os dados atuais foram preservados.','pending');return false;}
+      };
       const updateArtNeed=async(identity,changes)=>{
         if(artNeedsStaleConflict)throw new Error('Há uma edição protegida por conflito. Copie o rascunho antes de recarregar.');
         await settleArtNeedWrite({identity,changes});
@@ -10517,8 +10682,9 @@
         const from=redo?narrativeMutationRedo:narrativeMutationHistory;
         if(from.at(-1)!==mutation){statusMessage('A operação não está mais no topo do histórico. Os dados foram preservados.','pending');return false;}
         const context=syncNarrativeHistoryContext(),documentId=activeDocumentId;
-        await settleArtNeedWrite({history:true,redo});
+        const durableCache=await settleArtNeedWrite({history:true,redo},{allowUnrelatedConcurrent:mutation.kind==='art-representation-collective'});
         if(context!==syncNarrativeHistoryContext()||documentId!==activeDocumentId||from.at(-1)!==mutation){statusMessage('O contexto ou a ordem do histórico mudou durante a operação. O documento foi preservado sem alterações.','pending');return false;}
+        if(mutation.kind==='art-representation-collective')return applyArtRepresentationCollectiveHistory(mutation,redo,authoringCache().source,durableCache);
         const expected=redo?mutation.stateBefore:mutation.stateAfter,target=redo?mutation.stateAfter:mutation.stateBefore,cache=authoringCache(),current=captureArtNeedState(cache.source,mutation.geometryTargets||[]),comparable=redo&&expected.schemaVersion<cache.source.schema_version&&cache.source.schema_version>=7?captureArtNeedState(replaceArtNeedState(cache.source,expected),mutation.geometryTargets||[]):expected;
         if(!artNeedStateEqual(current,comparable)){statusMessage('Não foi possível alterar o histórico da ficha artística: os dados mudaram. A edição atual foi preservada.','pending');return false;}
         // The history comparison above includes selected geometry, but the persistence
@@ -10536,7 +10702,7 @@
         try{if(!await applyArtNeedHistory(mutation,redo))return false;if(from.at(-1)!==mutation){statusMessage('O histórico mudou durante a operação. Os dados foram preservados; tente novamente.','pending');return false;}from.pop();to.push(mutation);statusMessage(redo?'Operação artística refeita.':'Operação artística desfeita.');return true;}
         finally{artNeedHistoryBusy=false;historyButtons.forEach(button=>{delete button.dataset.artHistoryBusy;button.disabled=disabledBefore.get(button);});document.querySelector('.scene-workspace-composer')?.dispatchEvent(new CustomEvent('scene-art-needs-change',{bubbles:true}));}
       };
-      HeartspaceSceneWorkspace.create({view:narrativePresentationView,form:document.querySelector('#narrative-presentation-form'),surface:narrativePresentationPreview,moments:sceneMomentControls,artNeeds:{read:artNeedRows,readOccurrences:()=>artNeedOccurrences(authoringCache().source),readAnnotations:artAnnotationOptions,readRepresentations:artRepresentationsForNeed,readAllRepresentations:allArtRepresentations,addRepresentation:addArtRepresentation,pickRepresentationAsset:()=>projectAssets.pick('image'),associateOccurrenceRepresentation,disassociateRepresentation:disassociateArtRepresentation,updateRepresentation:updateArtRepresentation,associateRepresentation:associateArtRepresentation,duplicateRepresentation:duplicateArtRepresentation,removeRepresentation:removeArtRepresentation,applyRepresentation:(occurrence,id)=>sceneComposer.requestRepresentationComparison(occurrence,id),applyFromFicha:(occurrence,id)=>{locateArtNeedOccurrence(occurrence);setTimeout(()=>sceneComposer.requestRepresentationComparison(occurrence,id),0);},update:updateArtNeed,createProject:createProjectArtNeed,associate:associateArtNeedOccurrence,detach:detachArtNeedOccurrence,independent:makeOccurrenceIndependent,delete:deleteArtNeed,linkAnnotation:linkArtNeedAnnotation,unlinkAnnotation:unlinkArtNeedAnnotation,locateAnnotation:locateArtNeedAnnotation,locate:locateArtNeedOccurrence,canEdit:()=>!artNeedHistoryBusy&&!artNeedsStaleConflict&&!desktopBlocked&&!authoringStorageError&&(!currentProjectId||canEditProject({capabilities:projectCapabilities}))}});
+      HeartspaceSceneWorkspace.create({view:narrativePresentationView,form:document.querySelector('#narrative-presentation-form'),surface:narrativePresentationPreview,moments:sceneMomentControls,artNeeds:{read:artNeedRows,readOccurrences:()=>artNeedOccurrences(authoringCache().source),readAnnotations:artAnnotationOptions,readRepresentations:artRepresentationsForNeed,readAllRepresentations:allArtRepresentations,addRepresentation:addArtRepresentation,pickRepresentationAsset:()=>projectAssets.pick('image'),associateOccurrenceRepresentation,disassociateRepresentation:disassociateArtRepresentation,updateRepresentation:updateArtRepresentation,associateRepresentation:associateArtRepresentation,duplicateRepresentation:duplicateArtRepresentation,removeRepresentation:removeArtRepresentation,applyRepresentation:(occurrence,id)=>sceneComposer.requestRepresentationComparison(occurrence,id),applyCollectively:id=>sceneComposer.requestCollectiveRepresentationComparison(id),applyFromFicha:(occurrence,id)=>{locateArtNeedOccurrence(occurrence);setTimeout(()=>sceneComposer.requestRepresentationComparison(occurrence,id),0);},update:updateArtNeed,createProject:createProjectArtNeed,associate:associateArtNeedOccurrence,detach:detachArtNeedOccurrence,independent:makeOccurrenceIndependent,delete:deleteArtNeed,linkAnnotation:linkArtNeedAnnotation,unlinkAnnotation:unlinkArtNeedAnnotation,locateAnnotation:locateArtNeedAnnotation,locate:locateArtNeedOccurrence,canEdit:()=>!artNeedHistoryBusy&&!artNeedsStaleConflict&&!desktopBlocked&&!authoringStorageError&&(!currentProjectId||canEditProject({capabilities:projectCapabilities}))}});
       const applySceneHistoryEntry = (mutation,redo) => {
         if(desktopBlocked || authoringStorageError || (currentProjectId && !canEditProject({capabilities:projectCapabilities})))return false;
         const record=documents.find(d=>d.id===activeDocumentId),sequence=record?.narrativeSequences?.find(s=>s.id===mutation.sequenceId);
@@ -10598,7 +10764,7 @@
         if(!explicit&&(focused===title||focused===subtitle)&&!(mutation.kind==='field'&&mutation.fieldId===focused.id)){statusMessage('A próxima operação pertence a outro alvo. Use o botão de histórico para confirmar.','pending');return true;}
         if(mutation.kind==='field'&&!explicit&&editor.contains(focused)){statusMessage('A próxima operação pertence a um campo do documento. Use o botão de histórico para confirmar.','pending');return true;}
         if(mutation.kind==='field'){if(!applyFieldHistoryEntry(mutation,false))return false;narrativeMutationHistory.pop();narrativeMutationRedo.push(mutation);return true;}
-        if(mutation.kind==='art-need')return moveArtNeedHistory(mutation,false);
+        if(mutation.kind==='art-need'||mutation.kind==='art-representation-collective')return moveArtNeedHistory(mutation,false);
         if(mutation.kind==='scene'){
           if(!explicit&&editor.contains(document.activeElement)){statusMessage('A próxima operação é de Cena. Use o botão de histórico para confirmar esse alvo.','pending');return true;}
           if(!applySceneHistoryEntry(mutation,false))return false;
@@ -10620,7 +10786,7 @@
         if(!explicit&&(focused===title||focused===subtitle)&&!(mutation.kind==='field'&&mutation.fieldId===focused.id)){statusMessage('A próxima operação pertence a outro alvo. Use o botão de histórico para confirmar.','pending');return true;}
         if(mutation.kind==='field'&&!explicit&&editor.contains(focused)){statusMessage('A próxima operação pertence a um campo do documento. Use o botão de histórico para confirmar.','pending');return true;}
         if(mutation.kind==='field'){if(!applyFieldHistoryEntry(mutation,true))return false;narrativeMutationRedo.pop();narrativeMutationHistory.push(mutation);return true;}
-        if(mutation.kind==='art-need')return moveArtNeedHistory(mutation,true);
+        if(mutation.kind==='art-need'||mutation.kind==='art-representation-collective')return moveArtNeedHistory(mutation,true);
         if(mutation.kind==='scene'){
           if(!explicit&&editor.contains(document.activeElement)){statusMessage('A próxima operação é de Cena. Use o botão de histórico para confirmar esse alvo.','pending');return true;}
           if(!applySceneHistoryEntry(mutation,true))return false;
