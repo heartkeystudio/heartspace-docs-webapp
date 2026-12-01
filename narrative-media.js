@@ -99,8 +99,17 @@
         const originId=String(origin.id||'').replace(/[^a-z0-9_.-]/gi,'').slice(0,100),representationId=String(raw.id||'').replace(/[^a-z0-9_.-]/gi,'').slice(0,100);
         const originNativeIds=['door','window','table','chair','phone','book','key','box','portrait-silhouette','full-body-silhouette','group-silhouette'];
         const asset=normalize(raw.asset,'image',true);
-        if(representationId&&originId&&raw.kind==='image'&&asset&&origin.kind==='native'&&originNativeIds.includes(origin.native_id))normalized.visual_representation={id:representationId,kind:'image',asset,origin:{id:originId,kind:'native',native_id:origin.native_id}};
+        // Schema v10 representations are identified by the project catalog and may
+        // have no origin (for example, an image imported independently). Keep the
+        // occurrence projection renderable without inventing an origin identity.
+        if(representationId&&(raw.kind===undefined||raw.kind==='image')&&asset){
+          const nativeOrigin=origin.kind==='native'&&originNativeIds.includes(origin.native_id)?{...(originId?{id:originId}:{}),kind:'native',native_id:origin.native_id}:null;
+          normalized.visual_representation={id:representationId,kind:'image',asset,...(nativeOrigin?{origin:nativeOrigin}:{})};
+        }
       }
+      const representationId=String(input.visual_representation_id||'').replace(/[^a-z0-9_.-]/gi,'').slice(0,100);
+      if(representationId)normalized.visual_representation_id=representationId;
+      if(input.visual_representation_origin&&input.visual_representation_origin.kind==='native'&&nativeIds.includes(input.visual_representation_origin.native_id))normalized.visual_representation_origin={kind:'native',native_id:input.visual_representation_origin.native_id,name:String(input.visual_representation_origin.name||'').slice(0,120),...(input.visual_representation_origin.id?{id:String(input.visual_representation_origin.id).slice(0,100)}:{})};
       const needId=String(input.art_need_id||'').replace(/[^a-z0-9_.-]/gi,'').slice(0,80);
       if(needId)normalized.art_need_id=needId;
       if (['rectangle','ellipse','line','arrow'].includes(type)) {
@@ -157,7 +166,7 @@
       return result;
     };
     const sceneKeys = Object.keys(sceneState()).filter(key => !['elements','viewport','scene_primitives_version','scene_ink_version','art_needs_version','art_needs','visual_representations_version'].includes(key));
-    const elementKeys = [...new Set([...Object.keys(element()),'fill','stroke','stroke_width','x1','y1','x2','y2','points','group_id','art_need_id','native_id','visual_representation'])].filter(key => key !== 'id' && !['authoring_visible','locked'].includes(key));
+    const elementKeys = [...new Set([...Object.keys(element()),'fill','stroke','stroke_width','x1','y1','x2','y2','points','group_id','art_need_id','native_id','visual_representation','visual_representation_id','visual_representation_origin'])].filter(key => key !== 'id' && !['authoring_visible','locked'].includes(key));
     const elementId = value => String(value || '').replace(/[^a-z0-9_.-]/gi,'').slice(0,80);
     const idList = value => [...new Set((Array.isArray(value) ? value : []).slice(0,80).map(elementId).filter(Boolean))];
     const motionKeys = ['x','y','width','height','scale','rotation','opacity','anchor_x','anchor_y'];

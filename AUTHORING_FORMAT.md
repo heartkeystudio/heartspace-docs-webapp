@@ -4,7 +4,7 @@
 
 Implementado em `authoring-project.js`, integrado à persistência do editor web e
 à entrada desktop. O formato é `heartspace.docs.authoring`, com schemas autorais
-1 a 9. A escrita permanece opt-in: documentos que não utilizam recursos de uma
+1 a 10. A escrita permanece opt-in: documentos que não utilizam recursos de uma
 versão superior conservam seu schema de origem.
 O envelope interno de trabalho é `version: 3`. A fatia 2 acrescenta arquivos
 portáteis `.hdocs`, cópias de trabalho em IndexedDB e recuperação entre sessões.
@@ -343,3 +343,11 @@ O schema v9 acrescenta `project_visual_representations_version: 1`. Uma ocorrên
 O campo de representação é persistido na composição editável e integra o histórico da sessão. A identidade da representação nova e a origem provisória são preservadas junto à ocorrência; a operação de substituição é uma única alteração reversível. O schema v9 só é ativado após a confirmação explícita no fluxo de comparação, sem evolução durante abertura, consulta, navegação ou cancelamento. A remoção posterior da representação não rebaixa automaticamente o schema. `.hdocs` incorpora e valida o conteúdo de imagem; a exportação converte a representação ativa para a imagem visual da ocorrência e elimina os identificadores e metadados privados de autoria.
 
 Leitores anteriores que não reconhecem os campos v9 devem rejeitar o documento em vez de descartá-los. Salvamento de v9 é local; a sincronização remota v2–v9 permanece bloqueada sob OI-27. Essa fundação não introduz substituição coletiva, atualização artística, variantes, integração obrigatória com Canvas nem versionamento artístico avançado.
+
+## Catálogo independente de representações — fonte v10 opt-in (B5.2)
+
+O schema v10 separa o patrimônio de representações das ocorrências. O projeto mantém `project_art_representations_version: 1` e uma lista `art_representations` de identidades próprias, cada uma com sua imagem incorporada, identificação descritiva opcional e vínculo explícito à necessidade artística (ou vazio quando ainda não associada). As ocorrências guardam `visual_representation_id`; sua identidade, transformação, âncora, grupo, visibilidade, bloqueio, parallax, vínculos narrativos e ajustes locais continuam na composição. A origem provisória de cada ocorrência fica em `visual_representation_origin`.
+
+A evolução a v10 acontece somente após confirmação quando a operação realmente precisa guardar uma representação separada da ocorrência. A conversão localizada preserva os IDs v9 existentes e não agrupa representações por nome ou igualdade de arquivo. Cancelamento ou falha mantém a versão anterior. Desfazer uma ação em v10 não rebaixa o formato. O catálogo é de autoria: a exportação inclui apenas imagens utilizadas pelos caminhos narrativos exportados, resolve a identidade para a imagem visual e remove o catálogo e os metadados privados.
+
+Documentos v10 são locais enquanto não houver suporte de todos os consumidores remotos. A sincronização v2–v10 permanece bloqueada sob OI-27. Leitores anteriores devem rejeitar a fonte incompatível sem sobrescrevê-la ou descartar informações.

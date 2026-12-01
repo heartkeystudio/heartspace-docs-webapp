@@ -494,6 +494,20 @@
   const buildHtml = story => {
     // Public players include frozen media, never local project paths or catalog identities.
     story = JSON.parse(JSON.stringify(story,(key,value) => key === 'project_ref' ? undefined : value));
+    const representations=new Map((story.art_representations||[]).map(item=>[item.id,item]));
+    const resolveRepresentation=item=>{
+      const id=item?.visual_representation_id,inline=item?.visual_representation;
+      if(!id&&!inline)return;
+      const representation=id?representations.get(id):inline;
+      if(!representation?.asset)throw new Error('Uma representação visual não está disponível para a exportação. O arquivo autoral foi preservado.');
+      item.asset=JSON.parse(JSON.stringify(representation.asset));item.type='image';delete item.native_id;delete item.visual_representation;delete item.visual_representation_id;delete item.visual_representation_origin;
+    };
+    (story.sequences||[]).forEach(sequence=>{
+      const presentation=sequence.presentation||{};
+      (presentation.elements||[]).forEach(resolveRepresentation);
+      (presentation.cues||[]).forEach(cue=>(cue.set||[]).forEach(resolveRepresentation));
+    });
+    delete story.art_representations;delete story.project_art_representations_version;delete story.project_visual_representations_version;
     // Shared art needs and their references are authoring-only metadata. Player
     // artifacts must not expose the registry, source identities or descriptions.
     delete story.art_needs;delete story.project_art_needs_version;delete story.project_art_note_references_version;

@@ -40,9 +40,17 @@
   const buildPackage = story => {
     const media = root.HeartspaceNarrativeMedia;
     const packed = JSON.parse(JSON.stringify(story));
+    const representationById=new Map((packed.art_representations||[]).map(item=>[item.id,item]));
+    const resolveRepresentation=item=>{
+      if(!item?.visual_representation_id)return;
+      const representation=representationById.get(item.visual_representation_id);
+      if(!representation)throw new Error('Uma representação utilizada não está disponível. O pacote narrativo não foi gerado.');
+      item.asset=representation.asset;item.type='image';delete item.native_id;delete item.visual_representation;delete item.visual_representation_origin;delete item.visual_representation_id;
+    };
+    for(const sequence of packed.sequences||[]){const presentation=sequence.presentation||{};for(const item of presentation.elements||[])resolveRepresentation(item);for(const cue of presentation.cues||[])for(const item of cue.set||[])resolveRepresentation(item);}
     // The portable player package carries visual occurrences, never the
     // authoring registry or private annotation references.
-    delete packed.art_needs;delete packed.project_art_needs_version;delete packed.project_art_note_references_version;delete packed.project_visual_representations_version;
+    delete packed.art_needs;delete packed.project_art_needs_version;delete packed.project_art_note_references_version;delete packed.project_visual_representations_version;delete packed.art_representations;delete packed.project_art_representations_version;
     const files = [], seen = new Map();
     const checkedAsset = (value,kind,location = 'recurso') => {
       if (value == null) return null;
@@ -86,8 +94,8 @@
       const presentation = media.presentation(sequence.presentation);
       // Persistent groups organize authoring only. The runtime receives the
       // existing flat element order, with group metadata removed deliberately.
-      presentation.elements = presentation.elements.map(item => { const copy = {...item}; if(copy.visual_representation){copy.asset=copy.visual_representation.asset;copy.type='image';delete copy.visual_representation;delete copy.native_id;}delete copy.group_id; delete copy.authoring_visible; delete copy.locked; delete copy.art_need_id; return copy; });
-      presentation.cues.forEach(cue=>cue.set.forEach(item=>{if(item.visual_representation){item.asset=item.visual_representation.asset;item.type='image';delete item.visual_representation;delete item.native_id;}delete item.art_need_id;}));
+      presentation.elements = presentation.elements.map(item => { const copy = {...item}; if(copy.visual_representation){copy.asset=copy.visual_representation.asset;copy.type='image';delete copy.visual_representation;delete copy.native_id;}delete copy.visual_representation_id;delete copy.visual_representation_origin;delete copy.group_id; delete copy.authoring_visible; delete copy.locked; delete copy.art_need_id; return copy; });
+      presentation.cues.forEach(cue=>cue.set.forEach(item=>{if(item.visual_representation){item.asset=item.visual_representation.asset;item.type='image';delete item.visual_representation;delete item.native_id;}delete item.visual_representation_id;delete item.visual_representation_origin;delete item.art_need_id;}));
       delete presentation.groups; delete presentation.layer_groups_version; delete presentation.authoring_controls_version;
       delete presentation.scene_primitives_version;
       delete presentation.visual_representations_version;

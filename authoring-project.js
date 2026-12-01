@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const FORMAT = 'heartspace.docs.authoring';
-  const SCHEMA_VERSION = 9;
+  const SCHEMA_VERSION = 10;
   const CACHE_VERSION = 3;
   const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const string = value => typeof value === 'string' ? value : '';
@@ -180,7 +180,7 @@
     const baseItems=Array.isArray(presentation.elements)?presentation.elements:[],baseTypes=new Map(baseItems.map(item=>[item?.id,item?.type]));
     const items=[...baseItems,...(presentation.cues||[]).flatMap(cue=>Array.isArray(cue.set)?cue.set:[])];
     const hasMarker=presentation.visual_representations_version!==undefined;
-    const uses=hasMarker||items.some(item=>item?.visual_representation!==undefined);
+    const uses=hasMarker||items.some(item=>item?.visual_representation!==undefined||item?.visual_representation_id!==undefined);
     if(hasMarker&&presentation.visual_representations_version!==1)fail('versão das representações visuais inválida.');
     if(uses&&schemaVersion<9)fail('identidades de representações visuais exigem a versão autoral 9. O conteúdo existente foi preservado.');
     if(schemaVersion>=9&&uses&&!hasMarker)fail('representações visuais sem marcador de versão.');
@@ -193,10 +193,31 @@
     }
   }
 
+  const nativeRepresentationIds=new Set(['door','window','table','chair','phone','book','key','box','portrait-silhouette','full-body-silhouette','group-silhouette']);
+  function validateArtRepresentations(source){
+    if(source.schema_version<10){if(own(source,'project_art_representations_version')||own(source,'art_representations'))fail('representações artísticas independentes exigem uma versão mais recente do documento. O conteúdo existente foi preservado.');return;}
+    if(source.project_art_representations_version!==1||!Array.isArray(source.art_representations)||source.art_representations.length>10000)fail('registro de representações artísticas inválido.');
+    const needs=new Set((source.art_needs||[]).map(item=>item.id)),representations=new Map();
+    for(const rep of source.art_representations){
+      const asset=rep?.asset;
+      if(!object(rep)||!id(rep.id)||rep.id.length>100||representations.has(rep.id)||typeof rep.name!=='string'||rep.name.length>160||typeof rep.description!=='string'||rep.description.length>2000||typeof rep.art_need_id!=='string'||rep.art_need_id&&!needs.has(rep.art_need_id)||!object(asset)||typeof asset.data!=='string'||!/^data:image\/(png|jpeg|webp);base64,/i.test(asset.data)||typeof asset.mime!=='string'||!['image/png','image/jpeg','image/webp'].includes(asset.mime))fail('identidade ou conteúdo da representação artística inválido.');
+      if(rep.origin!==undefined&&rep.origin!==null&&(!object(rep.origin)||rep.origin.kind!=='native'||!nativeRepresentationIds.has(rep.origin.native_id)||typeof rep.origin.name!=='string'))fail('origem provisória da representação artística inválida.');
+      representations.set(rep.id,rep);
+    }
+    for(const document of source.documents||[])for(const sequence of document.narrative?.sequences||[]){
+      const presentation=sequence.presentation||[];
+      for(const item of [...(presentation.elements||[]),...(presentation.cues||[]).flatMap(cue=>cue.set||[])]){
+        if(item.visual_representation!==undefined)fail('a representação precisa estar registrada de forma independente. O conteúdo existente foi preservado.');
+        if(item.visual_representation_id&&!representations.has(item.visual_representation_id))fail('uma ocorrência aponta para uma representação artística inexistente.');
+        if(item.visual_representation_origin!==undefined&&item.visual_representation_origin!==null&&(!object(item.visual_representation_origin)||item.visual_representation_origin.kind!=='native'||!nativeRepresentationIds.has(item.visual_representation_origin.native_id)||typeof item.visual_representation_origin.name!=='string'))fail('origem provisória da ocorrência inválida.');
+      }
+    }
+  }
+
   // This is a format/relationship check, not an HTML sanitizer or an authorization check.
   function validate(source) {
     if (!object(source) || source.format !== FORMAT) fail('formato autoral não reconhecido.');
-    if (![1,2,3,4,5,6,7,8,9].includes(source.schema_version)) fail('versão autoral incompatível; o conteúdo existente deve ser preservado.');
+    if (![1,2,3,4,5,6,7,8,9,10].includes(source.schema_version)) fail('versão autoral incompatível; o conteúdo existente deve ser preservado.');
     if(source.schema_version<7&&(own(source,'project_art_needs_version')||own(source,'art_needs')))fail('registro compartilhado de necessidades artísticas exige a versão autoral 7. O conteúdo existente foi preservado.');
     if(source.schema_version>=7&&(source.project_art_needs_version!==1||!Array.isArray(source.art_needs)||source.art_needs.length>10000))fail('registro compartilhado de necessidades artísticas v7 inválido.');
     const projectNeedsById=new Map();
@@ -208,6 +229,7 @@
     if(source.schema_version>=8&&source.project_art_note_references_version!==1)fail('registro de referências de anotações v8 inválido.');
     if(source.schema_version<9&&source.project_visual_representations_version!==undefined)fail('identidades de representações visuais exigem a versão autoral 9. O conteúdo existente foi preservado.');
     if(source.schema_version>=9&&source.project_visual_representations_version!==1)fail('registro de representações visuais v9 inválido.');
+    validateArtRepresentations(source);
     if (!object(source.project) || !id(source.project.id) || typeof source.project.name !== 'string') fail('identidade do projeto inválida.');
     if (!Array.isArray(source.books) || !Array.isArray(source.documents) || !object(source.resources)) fail('estrutura autoral incompleta.');
     const books = new Map(), documents = new Set();
@@ -291,6 +313,26 @@
     return validate(source);
   }
 
+  function promoteVisualRepresentations(value) {
+    let source=clone(validate(value));if(source.schema_version>=10)return source;
+    if(source.schema_version<7)source=promoteArtNeeds(source);
+    if(source.schema_version<8)source=promoteArtNoteReferences(source);
+    if(source.schema_version<9)source.project_visual_representations_version=1;
+    const representations=new Map();
+    for(const document of source.documents||[])for(const sequence of document.narrative?.sequences||[]){
+      const presentation=sequence.presentation||{};
+      for(const item of [...(presentation.elements||[]),...(presentation.cues||[]).flatMap(cue=>cue.set||[])]){
+        const legacy=item.visual_representation;if(!legacy)continue;
+        const candidate={id:legacy.id,art_need_id:'',name:item.name||'Representação provisória',description:'',asset:clone(legacy.asset),origin:{kind:'native',native_id:legacy.origin.native_id,name:item.name||legacy.origin.native_id,id:legacy.origin.id}};
+        const existing=representations.get(legacy.id);if(existing&&JSON.stringify({kind:'image',asset:existing.asset,origin:{id:existing.origin.id,kind:'native',native_id:existing.origin.native_id}})!==JSON.stringify(legacy))fail('identidades de representação conflitantes; o documento anterior foi preservado.');
+        if(!existing)representations.set(legacy.id,candidate);
+        item.visual_representation_id=legacy.id;item.visual_representation_origin=candidate.origin;delete item.visual_representation;
+      }
+    }
+    source.schema_version=10;source.project_visual_representations_version=1;source.project_art_representations_version=1;source.art_representations=[...representations.values()];
+    return validate(source);
+  }
+
   function reconcileProjectArtNeeds(state,documents) {
     const needs=new Map((Array.isArray(state.artNeeds)?state.artNeeds:[]).map(need=>[need.id,clone(need)]));
     const variants=new Map();
@@ -358,8 +400,25 @@
     const usesV8=state.authoringSchemaVersion>=8||projectArtNeeds.some(need=>Array.isArray(need.annotation_refs)&&need.annotation_refs.length>0);
     const schemaVersion=usesV8?8:usesV7?7:usesV6?6:usesV5?5:usesV4?4:usesV3?3:usesV2?2:1;
     const usesV9=state.authoringSchemaVersion>=9||presentations.some(presentation=>presentation.visual_representations_version===1||(presentation.elements||[]).some(item=>item?.visual_representation)||(presentation.cues||[]).some(cue=>(cue.set||[]).some(item=>item?.visual_representation)));
-    const finalSchemaVersion=usesV9?9:schemaVersion;
-    return validate({format:FORMAT, schema_version:finalSchemaVersion, project:createProject(state.project), books, documents, resources:registry(state.registry),...(usesV7?{project_art_needs_version:1,art_needs:projectArtNeeds}:{}),...(usesV8?{project_art_note_references_version:1,art_needs:projectArtNeeds.map(need=>({...need,annotation_refs:Array.isArray(need.annotation_refs)?need.annotation_refs:[]}))}:{}),...(usesV9?{project_visual_representations_version:1}:{})});
+    const usesV10=state.authoringSchemaVersion>=10||Array.isArray(state.artRepresentations)&&state.artRepresentations.length>0||presentations.some(presentation=>[...(presentation.elements||[]),...(presentation.cues||[]).flatMap(cue=>cue.set||[])].some(item=>item?.visual_representation_id));
+    const finalSchemaVersion=usesV10?10:usesV9?9:schemaVersion;
+    let artRepresentations=[];
+    if(usesV10){
+      artRepresentations=list(state.artRepresentations);
+      const byId=new Map(artRepresentations.map(rep=>[rep.id,rep]));
+      for(const document of documents)for(const sequence of document.narrative.sequences){
+        const presentation=sequence.presentation;
+        for(const item of [...(presentation.elements||[]),...(presentation.cues||[]).flatMap(cue=>cue.set||[])]){
+          if(item.visual_representation){
+            const rep=item.visual_representation,origin=rep.origin&&typeof rep.origin==='object'?rep.origin:null;if(!byId.has(rep.id)){const record={id:rep.id,art_need_id:'',name:rep.name||item.name||'Representação',description:'',asset:rep.asset,origin:origin?{...origin,name:item.name||origin.native_id||'Representação provisória'}:null};artRepresentations.push(record);byId.set(record.id,record);}
+            item.visual_representation_id=rep.id;if(!item.visual_representation_origin&&origin?.kind==='native')item.visual_representation_origin={...origin,name:item.name||origin.native_id};delete item.visual_representation;
+          }
+          if(item.visual_representation_id&&!byId.has(item.visual_representation_id))fail('uma ocorrência aponta para uma representação artística inexistente.');
+        }
+        presentation.visual_representations_version=1;
+      }
+    }
+    return validate({format:FORMAT, schema_version:finalSchemaVersion, project:createProject(state.project), books, documents, resources:registry(state.registry),...(usesV7?{project_art_needs_version:1,art_needs:projectArtNeeds}:{}),...(usesV8?{project_art_note_references_version:1,art_needs:projectArtNeeds.map(need=>({...need,annotation_refs:Array.isArray(need.annotation_refs)?need.annotation_refs:[]}))}:{}),...(usesV9||usesV10?{project_visual_representations_version:1}:{}),...(usesV10?{project_art_representations_version:1,art_representations:artRepresentations}:{})});
   }
 
   function toEditor(value) {
@@ -376,6 +435,13 @@
       marginNotes:list(document.editorial.marginNotes), status:document.editorial.status, tags:document.editorial.tags, archivedAt:document.editorial.archivedAt, trashedAt:document.editorial.trashedAt, trashedBy:document.editorial.trashedBy,
       sortOrder:document.order, savedAt:document.updatedAt
     }));
+    if(source.schema_version>=10){
+      const representations=new Map(source.art_representations.map(rep=>[rep.id,rep]));
+      for(const document of documents)for(const sequence of document.narrativeSequences){
+        const presentation=sequence.presentation;
+        for(const item of [...(presentation.elements||[]),...(presentation.cues||[]).flatMap(cue=>cue.set||[])])if(item.visual_representation_id){const rep=representations.get(item.visual_representation_id);if(rep){item.visual_representation=clone(rep);if(item.visual_representation_origin?.kind==='native')item.visual_representation.origin=item.visual_representation_origin;if(item.type!=='native')item.asset=clone(rep.asset);}}
+      }
+    }
     if(source.schema_version>=7){
       const byNeed=new Map(source.art_needs.map(need=>[need.id,need]));
       for(const document of documents)for(const sequence of document.narrativeSequences){
@@ -383,7 +449,7 @@
         presentation.art_needs_version=1;presentation.art_needs=[...ids].map(needId=>byNeed.get(needId)).filter(Boolean).map(clone);
       }
     }
-    return {project:source.project, documents, libraryFolders, registry:source.resources, artNeeds:source.schema_version>=7?source.art_needs:[], authoringSchemaVersion:source.schema_version};
+    return {project:source.project, documents, libraryFolders, registry:source.resources, artNeeds:source.schema_version>=7?source.art_needs:[], artRepresentations:source.schema_version>=10?source.art_representations:[], authoringSchemaVersion:source.schema_version};
   }
 
   const syncFields = ['remoteId','projectId','remoteUpdatedAt','remoteConflict','remoteVersion','lastEditor','lastEditedAt','dirty','editRevision','remoteCreateId','syncAttempt','remoteMissing','syncError'];
@@ -441,7 +507,7 @@
 
   function serialize(source) { return JSON.stringify(validate(source), null, 2); }
   function parse(text) { return clone(validate(JSON.parse(text))); }
-  const api = Object.freeze({FORMAT, SCHEMA_VERSION, CACHE_VERSION, createProject, validate, promoteArtNeeds, promoteArtNoteReferences, fromEditor, toEditor, cacheFromEditor, readCache, serialize, parse});
+  const api = Object.freeze({FORMAT, SCHEMA_VERSION, CACHE_VERSION, createProject, validate, promoteArtNeeds, promoteArtNoteReferences, promoteVisualRepresentations, fromEditor, toEditor, cacheFromEditor, readCache, serialize, parse});
   root.HeartspaceDocsAuthoring = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(globalThis);

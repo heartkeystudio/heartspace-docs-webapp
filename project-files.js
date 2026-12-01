@@ -208,6 +208,12 @@
         restoredVisualAssets.add(asset);
       }
     };
+    for(const representation of source.art_representations||[]){
+      const asset=representation?.asset;if(!asset?.projectAsset)continue;
+      const bundled=get(asset.projectAsset);if(!bundled.mime.startsWith('image/'))fail('Uma representação artística referencia uma mídia incompatível.');
+      await verifyProjectRef(asset.project_ref,bytesFromBase64(bundled.base64));asset.data=`data:${bundled.mime};base64,${bundled.base64}`;asset.mime=bundled.mime;delete asset.projectAsset;delete asset.src;
+      if(!root.HeartspaceNarrativeMedia.normalize(asset,'image'))fail('Uma representação artística excede o formato ou tamanho suportado pelo editor.');restoredVisualAssets.add(asset);
+    }
     for(const document of source.documents||[])for(const sequence of document.narrative?.sequences||[])await restoreVisualRepresentationAssets(sequence.presentation);
     await walk(source,async value => {
       if(restoredVisualAssets.has(value))return true;
