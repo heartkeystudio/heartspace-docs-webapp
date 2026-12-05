@@ -701,7 +701,8 @@
             node.dataset.sceneElement = item.id; node.dataset.elementType = item.type;node.dataset.renderKind=renderKind;
             const art = ['image','character'].includes(item.type)||Boolean(item.type==='native'&&item.visual_representation?.kind==='image'), shape = ['rectangle','ellipse','line','arrow','sketch'].includes(item.type);
             const nativeVector=item.type==='native'&&item.visual_representation?.kind!=='image';
-            const content = shape || nativeVector ? doc.createElementNS('http://www.w3.org/2000/svg','svg') : doc.createElement(art ? 'img' : 'div'); content.className = 'scene-element-content';
+            const content = shape || nativeVector ? doc.createElementNS('http://www.w3.org/2000/svg','svg') : doc.createElement(art ? 'img' : 'div');
+            if (shape || nativeVector) content.setAttribute('class','scene-element-content'); else content.className = 'scene-element-content';
             if (shape || nativeVector) { content.setAttribute('viewBox','0 0 100 100'); content.setAttribute('preserveAspectRatio',item.type==='native'?'xMidYMid meet':'none'); content.setAttribute('aria-hidden','true'); }
             if (art) { content.alt = ''; content.draggable = false; content.addEventListener('error',() => { content.hidden = true; refreshInteractions(); options.onImageIssue?.('Uma imagem da composição não pôde ser exibida.'); }); }
             node.append(content); objects.append(node); elementNodes.set(item.id,node);
@@ -725,9 +726,8 @@
             else {
               content.append(make('line',{x1:item.x1,y1:item.y1,x2:item.x2,y2:item.y2,stroke:item.stroke,'stroke-width':item.stroke_width,'stroke-linecap':'round',vectorEffect:'non-scaling-stroke'}));
               if(item.type==='arrow') {
-                const angle=Math.atan2(item.y2-item.y1,item.x2-item.x1),length=10,spread=.55;
-                const bx=item.x2-Math.cos(angle)*length,by=item.y2-Math.sin(angle)*length;
-                const points=`${item.x2},${item.y2} ${bx+Math.sin(angle)*length*spread},${by-Math.cos(angle)*length*spread} ${bx-Math.sin(angle)*length*spread},${by+Math.cos(angle)*length*spread}`;
+                const canvasRect=surface.getBoundingClientRect(),localWidth=Math.max(1,canvasRect.width*item.width/100*item.scale),localHeight=Math.max(1,canvasRect.height*item.height/100*item.scale),scaleX=localWidth/100,scaleY=localHeight/100,dx=(item.x2-item.x1)*scaleX,dy=(item.y2-item.y1)*scaleY,lineLength=Math.hypot(dx,dy),ux=dx/Math.max(1,lineLength),uy=dy/Math.max(1,lineLength),headLength=Math.min(lineLength*.4,Math.max(6,Math.min(localWidth,localHeight)*.16)),halfWidth=headLength*.52,baseX=item.x2-ux*headLength/scaleX,baseY=item.y2-uy*headLength/scaleY,leftX=baseX-uy*halfWidth/scaleX,leftY=baseY+ux*halfWidth/scaleY,rightX=baseX+uy*halfWidth/scaleX,rightY=baseY-ux*halfWidth/scaleY;
+                const points=`${item.x2},${item.y2} ${leftX},${leftY} ${rightX},${rightY}`;
                 content.append(make('polygon',{points,fill:item.stroke}));
               }
             }
@@ -937,6 +937,7 @@
   media.styles += `
     .scene-elements-layer{position:absolute;inset:0;pointer-events:none}.scene-element{position:absolute;box-sizing:border-box;pointer-events:none;overflow:visible}.scene-element[hidden],.scene-element-content[hidden]{display:none!important}
     .scene-element-content{display:block;width:100%;height:100%;max-width:none!important;max-height:none!important;box-sizing:border-box;transform-origin:center}
+    svg.scene-element-content{overflow:visible}
     div.scene-element-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.3;overflow:hidden}
     .scene-element[data-element-type=button]>.scene-element-content{display:flex;align-items:center;justify-content:center;padding:12px;border:2px solid currentColor;border-radius:10px;background:#10161de6;box-shadow:0 3px 12px #0005}
     .scene-element[data-element-type=hotspot]>.scene-element-content{visibility:hidden}
