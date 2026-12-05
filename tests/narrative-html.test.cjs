@@ -161,7 +161,7 @@ test('actual export adapter strips document metadata and handles translations ac
     validateNarrativeRegistry:() => [], localizationDataFor:record => record.localization,
     normalizeNarrativePresentation:context.HeartspaceNarrativeMedia.presentation,
     gameViewport:() => context.HeartspaceNarrativeMedia.viewport(),
-    document:{querySelector:() => ({value:'standard'})}, narrativeCharacters:[], narrativeVariables:input.variable_registry,
+    document:{querySelector:() => ({value:'standard'})}, authoringArtRepresentations:[], narrativeCharacters:[], narrativeVariables:input.variable_registry,
     coerceNarrativeValue:runtime.coerce
   });
   const result = vm.runInContext(editor.slice(begin,end) + '\nbuildStandaloneNarrativeStory("start","en-US","My story");',exportContext);
