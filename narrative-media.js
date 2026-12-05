@@ -394,7 +394,7 @@
       surface.before(host); host.append(surface); surface.classList.add('scene-canvas');
       const guide = doc.createElement('div'); guide.className = 'scene-safe-area'; guide.setAttribute('aria-hidden','true'); guide.hidden = true; surface.append(guide);
       const readerArt = doc.createElement('div'); readerArt.className = 'scene-reader-art';
-      let value = presentation(), frame = 0, profile = 'standard', readingPanel = options.panel || null;
+      let value = presentation(), frame = 0, profile = 'standard', readingPanel = options.panel || null, manualScale = null;
       const layout = () => {
         host.dataset.sceneProfile = surface.dataset.sceneProfile = profile;
         // The authoring sample always represents the configured scene frame.
@@ -422,7 +422,8 @@
         const frameHost = profile === 'eink' ? readerArt : host;
         const width = frameHost.clientWidth, height = frameHost.clientHeight;
         if (!width || !height) return;
-        const scale = Math.min(width / value.viewport.width,height / value.viewport.height);
+        const fitScale = Math.min(width / value.viewport.width,height / value.viewport.height);
+        const scale = manualScale === null ? fitScale : manualScale;
         surface.style.setProperty('--frame-scale',String(scale));
         surface.style.setProperty('--frame-left',`${Math.max(0,(width - value.viewport.width * scale) / 2)}px`);
         surface.style.setProperty('--frame-top',`${Math.max(0,(height - value.viewport.height * scale) / 2)}px`);
@@ -442,6 +443,8 @@
       };
       update(value);
       return {host,guide,update,fit:schedule,get panel() { return readingPanel; },
+        setViewScale:raw => { manualScale = Number.isFinite(raw) && raw > 0 ? Math.max(.03,Math.min(4,raw)) : null; fit(); schedule(); },
+        getViewScale:() => manualScale,
         setProfile:raw => { profile = playerProfile(raw); layout(); fit(); schedule(); },
         setReadingPanel:panel => { if (readingPanel !== panel && readingPanel?.parentElement === host) readingPanel.remove(); readingPanel = panel || null; layout(); schedule(); },
         setGuide:enabled => { guide.hidden = !Boolean(enabled); },

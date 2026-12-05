@@ -1,14 +1,16 @@
 /* Docs-only workspace layout. Moves existing controls; never writes authoring data. */
 (function(root){
   'use strict';
-  root.HeartspaceSceneWorkspace={create({view,form,surface,moments,artNeeds}){
+  root.HeartspaceSceneWorkspace={create({view,form,surface,moments,viewport,artNeeds}){
     const doc=view.ownerDocument, panel=form.querySelector('.scene-composer');
     const node=(tag,cls,html='')=>{const n=doc.createElement(tag);n.className=cls;n.innerHTML=html;return n;};
     const body=panel.querySelector(':scope > .scene-composer-body');
     const originalSettings=[...form.children].filter(n=>n!==panel&&n!==moments);
     originalSettings.forEach(n=>n.dataset.sceneSetting='true');
     view.classList.add('scene-workspace');panel.classList.add('scene-workspace-composer');
-    const header=node('header','scene-context-bar','<div><strong>Cena</strong><span data-scene-context></span></div><nav aria-label="Painéis da cena"><button type="button" data-toggle="left" aria-expanded="true">☰ <span>Navegação</span></button><button type="button" data-toggle="right" aria-expanded="true">☷ <span>Inspetor</span></button><button type="button" data-toggle="bottom" aria-expanded="true">▤ <span>Momentos</span></button></nav>');
+    const header=node('header','scene-context-bar','<div><strong>Cena</strong><span data-scene-context></span></div><nav aria-label="Painéis da cena"><button type="button" data-toggle="left" aria-expanded="true">☰ <span>Navegação</span></button><button type="button" data-toggle="right" aria-expanded="true">☷ <span>Inspetor</span></button><button type="button" data-toggle="bottom" aria-expanded="false">▤ <span>Momentos</span></button></nav>');
+    const toolRail=node('aside','scene-tool-rail','<span class="scene-tool-rail-title">Ferramentas</span><div class="scene-stage-scale" role="group" aria-label="Escala do palco"><button type="button" data-stage-zoom-out aria-label="Reduzir zoom do palco" title="Reduzir zoom">−</button><output data-stage-zoom-value aria-label="Escala atual do palco">Ajustar</output><button type="button" data-stage-zoom-in aria-label="Aumentar zoom do palco" title="Aumentar zoom">+</button><button type="button" data-stage-zoom-fit aria-pressed="true" title="Ajustar o palco à área disponível">Ajustar</button><small data-stage-zoom-help>O zoom afeta apenas a visualização.</small></div>');
+    toolRail.setAttribute('aria-label','Barra vertical e escala do palco');
     const left=node('aside','scene-left-panel','<div class="scene-left-tabs" role="tablist" aria-label="Contexto do painel esquerdo"><button type="button" role="tab" aria-selected="false" data-left="documents">Documentos</button><button type="button" role="tab" aria-selected="true" data-left="layers">Camadas</button><button type="button" role="tab" aria-selected="false" data-left="resources">Recursos</button></div><div data-left-page="documents" hidden></div><div data-left-page="layers"></div><div data-left-page="resources" hidden><p>Adicionar à composição</p></div>');
     left.setAttribute('aria-label','Navegação da cena');
     const toolbar=node('div','scene-composition-toolbar');toolbar.setAttribute('role','toolbar');toolbar.setAttribute('aria-label','Ferramentas de composição');
@@ -122,7 +124,24 @@
     const actions=body.querySelector('[data-action="up"]').parentElement;toolbar.append(actions);
     const properties=body.querySelector('[data-properties]');right.querySelector('[data-scope="element"]').append(properties);
     const status=body.querySelector('[role="status"]')||body.querySelector('.scene-composer-status');if(status)panel.append(status);
-    panel.append(header,left,toolbar,right,bottom);body.hidden=true;
+    panel.append(header,toolRail,left,toolbar,right,bottom);body.hidden=true;
+    view.classList.add('scene-hide-bottom');bottom.hidden=true;
+    const zoomOut=toolRail.querySelector('[data-stage-zoom-out]'),zoomIn=toolRail.querySelector('[data-stage-zoom-in]'),zoomFit=toolRail.querySelector('[data-stage-zoom-fit]'),zoomValue=toolRail.querySelector('[data-stage-zoom-value]'),zoomHelp=toolRail.querySelector('[data-stage-zoom-help]');
+    let zoomMode='fit',manualScale=null,zoomFrame=0;
+    const frameSize=()=>({width:parseFloat(surface.style.getPropertyValue('--frame-width'))||surface.offsetWidth||1280,height:parseFloat(surface.style.getPropertyValue('--frame-height'))||surface.offsetHeight||720});
+    const fitScale=()=>{const frame=frameSize(),width=host.clientWidth,height=host.clientHeight;return width>0&&height>0?Math.min(width/frame.width,height/frame.height):1;};
+    const updateZoom=()=>{
+      if(zoomFrame)doc.defaultView.cancelAnimationFrame(zoomFrame);
+      zoomFrame=doc.defaultView.requestAnimationFrame(()=>{zoomFrame=0;const fitted=fitScale(),scale=zoomMode==='manual'&&Number.isFinite(manualScale)?manualScale:fitted;
+        zoomFit.setAttribute('aria-pressed',String(zoomMode==='fit'));zoomValue.textContent=zoomMode==='fit'?`Ajuste · ${Math.round(fitted*100)}%`:`${Math.round(scale*100)}%`;
+        zoomHelp.textContent=zoomMode==='fit'?'O palco acompanha a área disponível.':'Zoom manual preservado ao redimensionar os painéis.';
+      });
+    };
+    const setZoomMode=mode=>{zoomMode=mode;host.classList.toggle('scene-manual-zoom',mode==='manual');viewport?.setViewScale?.(mode==='manual'?manualScale:null);updateZoom();};
+    const changeManualZoom=factor=>{const current=zoomMode==='manual'&&Number.isFinite(manualScale)?manualScale:fitScale();manualScale=Math.max(.03,Math.min(4,current*factor));setZoomMode('manual');};
+    zoomOut.addEventListener('click',()=>changeManualZoom(1/1.15));zoomIn.addEventListener('click',()=>changeManualZoom(1.15));zoomFit.addEventListener('click',()=>{manualScale=null;host.scrollLeft=0;host.scrollTop=0;setZoomMode('fit');});
+    if(doc.defaultView.ResizeObserver){const stageObserver=new doc.defaultView.ResizeObserver(updateZoom);stageObserver.observe(host);}
+    doc.defaultView.addEventListener('resize',updateZoom,{passive:true});panel.addEventListener('scene-composition-change',updateZoom);updateZoom();
     const history=moments.querySelector('.scene-authoring-history');if(history)toolbar.prepend(history);
     // The actual history controls have no stable wrapper class in older versions.
     const undo=moments.querySelector('[data-scene-history]');if(undo)toolbar.prepend(undo.parentElement);
@@ -165,7 +184,7 @@
     for(const [side,target,orientation,min,max,initial] of [['left',left,'vertical',180,380,224],['right',right,'vertical',220,420,286],['bottom',bottom,'horizontal',96,280,164]]){
       const bar=node('div','scene-panel-resizer scene-resizer-'+side);bar.tabIndex=0;bar.setAttribute('role','separator');bar.setAttribute('aria-label','Redimensionar '+({left:'navegação',right:'inspetor',bottom:'momentos'}[side]));const axis=()=>narrow.matches?'horizontal':orientation;bar.setAttribute('aria-orientation',axis());narrow.addEventListener('change',()=>bar.setAttribute('aria-orientation',axis()));bar.setAttribute('aria-valuemin',min);bar.setAttribute('aria-valuemax',max);panel.append(bar);
       let size=initial,gesture=null;
-      const apply=value=>{const other=side==='left'?right:left;const limit=side!=='bottom'&&!narrow.matches&&view.clientWidth>0?Math.max(min,Math.min(max,view.clientWidth-(other.hidden?0:other.getBoundingClientRect().width)-192)):max;size=Math.max(min,Math.min(limit,value));view.style.setProperty('--scene-'+side,size+'px');bar.setAttribute('aria-valuemax',limit);bar.setAttribute('aria-valuenow',size);};apply(initial);
+      const apply=value=>{const other=side==='left'?right:left,railWidth=parseFloat(doc.defaultView.getComputedStyle(view).getPropertyValue('--scene-tool-rail'))||58;const limit=side!=='bottom'&&!narrow.matches&&view.clientWidth>0?Math.max(min,Math.min(max,view.clientWidth-railWidth-(other.hidden?0:other.getBoundingClientRect().width)-192)):max;size=Math.max(min,Math.min(limit,value));view.style.setProperty('--scene-'+side,size+'px');bar.setAttribute('aria-valuemax',limit);bar.setAttribute('aria-valuenow',size);};apply(initial);
       doc.defaultView.addEventListener('resize',()=>apply(size));
       bar.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;e.preventDefault();apply(e.key==='Home'?min:e.key==='End'?max:size+(['ArrowLeft','ArrowUp'].includes(e.key)?-16:16));});
       bar.addEventListener('pointerdown',e=>{if(e.button!==0)return;gesture={start:axis()==='vertical'?e.clientX:e.clientY,size};bar.setPointerCapture(e.pointerId);e.preventDefault();});
