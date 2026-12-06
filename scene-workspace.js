@@ -1,7 +1,7 @@
 /* Docs-only workspace layout. Moves existing controls; never writes authoring data. */
 (function(root){
   'use strict';
-  root.HeartspaceSceneWorkspace={create({view,form,surface,moments,viewport,artNeeds}){
+  root.HeartspaceSceneWorkspace={create({view,form,surface,moments,viewport,composer,artNeeds}){
     const doc=view.ownerDocument, panel=form.querySelector('.scene-composer');
     const node=(tag,cls,html='')=>{const n=doc.createElement(tag);n.className=cls;n.innerHTML=html;return n;};
     const body=panel.querySelector(':scope > .scene-composer-body');
@@ -11,6 +11,91 @@
     const header=node('header','scene-context-bar','<div><strong>Cena</strong><span data-scene-context></span></div><nav aria-label="Painéis da cena"><button type="button" data-toggle="left" aria-expanded="true">☰ <span>Navegação</span></button><button type="button" data-toggle="right" aria-expanded="true">☷ <span>Inspetor</span></button><button type="button" data-toggle="bottom" aria-expanded="false">▤ <span>Momentos</span></button></nav>');
     const toolRail=node('aside','scene-tool-rail','<span class="scene-tool-rail-title">Ferramentas</span><div class="scene-stage-scale" role="group" aria-label="Escala do palco"><button type="button" data-stage-zoom-out aria-label="Reduzir zoom do palco" title="Reduzir zoom">−</button><output data-stage-zoom-value aria-label="Escala atual do palco">Ajustar</output><button type="button" data-stage-zoom-in aria-label="Aumentar zoom do palco" title="Aumentar zoom">+</button><button type="button" data-stage-zoom-fit aria-pressed="true" title="Ajustar o palco à área disponível">Ajustar</button><small data-stage-zoom-help>O zoom afeta apenas a visualização.</small></div>');
     toolRail.setAttribute('aria-label','Barra vertical e escala do palco');
+    const toolFamilies=node('div','scene-tool-families');toolFamilies.setAttribute('role','group');toolFamilies.setAttribute('aria-label','Famílias de ferramentas');toolRail.append(toolFamilies);
+    toolRail.append(toolRail.querySelector('.scene-stage-scale'));
+    const toolIcons={
+      select:'<path d="M5 3v17l4.2-4.1 3.3 5.1 2.4-1.5-3.3-5.1L18 13z"/>',pan:'<path d="M8 12V5a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v7c0 4-2.5 7-6 7h-2c-2 0-3.5-1-4.5-2.5L4 14a1.5 1.5 0 0 1 2-2z"/>',
+      rectangle:'<rect x="4" y="5" width="16" height="14" rx="1"/>',ellipse:'<ellipse cx="12" cy="12" rx="8" ry="6"/>',line:'<path d="M5 19 19 5"/>',arrow:'<path d="M4 18 19 5m-7 0h7v7"/>',
+      text:'<path d="M4 6V4h16v2M12 4v16m-4 0h8"/>',image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m4 18 5-5 3 3 3-4 5 6"/>',character:'<circle cx="12" cy="8" r="3.5"/><path d="M5 21c.5-4.5 3-7 7-7s6.5 2.5 7 7"/>',
+      button:'<rect x="3" y="6" width="18" height="12" rx="4"/><path d="M8 12h8"/>',hotspot:'<rect x="4" y="4" width="16" height="16" rx="2" stroke-dasharray="2 2"/><path d="M12 8v8m-4-4h8"/>',panel:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 9v11"/>',pencil:'<path d="m4 16-.8 4.8L8 20l11.5-11.5-4-4zM13.8 6.2l4 4"/>',eraser:'<path d="m4 15 9-10a2 2 0 0 1 3 0l4 4a2 2 0 0 1 0 3l-7 7H8zM10 9l7 7"/>',note:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',mark:'<rect x="4" y="5" width="16" height="14" rx="1" stroke-dasharray="2 2"/>',object:'<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5 12 12l8-4.5M12 12v9"/>'
+    };
+    const iconMarkup=id=>`<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${toolIcons[id]||toolIcons.select}</svg>`;
+    const familyDefinitions=[
+      {id:'select',label:'Selecionar',defaultTool:'select'},
+      {id:'navigate',label:'Navegar',defaultTool:'pan'},
+      {id:'shapes',label:'Formas',defaultTool:'rectangle'},
+      {id:'text',label:'Texto',defaultTool:'text'},
+      {id:'insert',label:'Inserir',defaultTool:'image'},
+      {id:'interaction',label:'Interação',defaultTool:'hotspot'},
+      {id:'sketch',label:'Esboço',defaultTool:'pencil'},
+      {id:'annotation',label:'Anotação',defaultTool:'note'}
+    ];
+    const prefsKey='heartspace.docs.scene-tools.v1';let lastTools={};
+    try{const saved=JSON.parse(doc.defaultView.localStorage.getItem(prefsKey)||'{}');if(saved&&typeof saved==='object')lastTools=saved;}catch(_){/* Workspace preferences are optional. */}
+    const familyControls=new Map(),toolEntries=new Map();
+    const saveLastTools=()=>{try{doc.defaultView.localStorage.setItem(prefsKey,JSON.stringify(lastTools));}catch(_){/* Workspace preferences are optional. */}};
+    const setEntryIcon=(button,tool)=>{const icon=button.querySelector('[data-tool-icon]');if(icon)icon.innerHTML=iconMarkup(tool);};
+    for(const family of familyDefinitions){
+      if(!lastTools[family.id])lastTools[family.id]=family.defaultTool;
+      const wrap=node('div','scene-tool-family');wrap.dataset.toolFamily=family.id;
+      const primary=node('button','scene-tool-primary');primary.type='button';primary.dataset.toolPrimary=family.id;primary.setAttribute('aria-label',family.label);primary.setAttribute('aria-pressed','false');primary.setAttribute('aria-haspopup','menu');primary.title=family.label;primary.innerHTML=`<span data-tool-icon>${iconMarkup(lastTools[family.id])}</span><span class="scene-tool-label">${family.label}</span>`;
+      const expand=node('button','scene-tool-expand','<span aria-hidden="true">⌄</span>');expand.type='button';expand.dataset.toolExpand=family.id;expand.setAttribute('aria-label',`Expandir ferramentas: ${family.label}`);expand.setAttribute('aria-haspopup','menu');expand.setAttribute('aria-expanded','false');expand.title=`Mais ferramentas: ${family.label}`;
+      const menu=node('div','scene-tool-menu');menu.id=`scene-tool-menu-${family.id}`;menu.dataset.toolMenu=family.id;menu.setAttribute('role','menu');menu.setAttribute('aria-label',`Ferramentas: ${family.label}`);primary.setAttribute('aria-controls',menu.id);expand.setAttribute('aria-controls',menu.id);menu.hidden=true;
+      wrap.append(primary,expand,menu);toolFamilies.append(wrap);familyControls.set(family.id,{family,wrap,primary,expand,menu});
+    }
+    const addModeItem=(familyId,id,label,icon=id)=>{const controls=familyControls.get(familyId),button=node('button','scene-tool-menu-item');button.type='button';button.dataset.toolSelection=id;button.dataset.toolFamily=familyId;button.dataset.toolKind='mode';button.setAttribute('role','menuitemradio');button.setAttribute('aria-checked','false');button.innerHTML=`<span class="scene-tool-item-icon">${iconMarkup(icon)}</span><span>${label}</span>`;controls.menu.append(button);toolEntries.set(id,{family:familyId,label,icon,button,kind:'mode'});return button;};
+    const moveCommand=(familyId,selector,id,label,icon=id)=>{const button=panel.querySelector(selector);if(!button)return null;const controls=familyControls.get(familyId);button.dataset.toolSelection=id;button.dataset.toolFamily=familyId;button.dataset.toolKind='command';button.setAttribute('role','menuitem');button.classList.add('scene-tool-menu-item');button.innerHTML=`<span class="scene-tool-item-icon">${iconMarkup(icon)}</span><span>${label}</span>`;controls.menu.append(button);toolEntries.set(id,{family:familyId,label,icon,button,kind:'command'});return button;};
+    addModeItem('select','select','Selecionar');
+    addModeItem('navigate','pan','Panorâmica','pan');
+    [['rectangle','Retângulo'],['ellipse','Elipse'],['line','Linha'],['arrow','Seta']].forEach(([id,label])=>addModeItem('shapes',id,label));
+    moveCommand('text','[data-action="text"]','text','Criar texto','text');
+    moveCommand('insert','[data-action="image"]','image','Imagem','image');
+    moveCommand('insert','[data-action="project-image"]','project-image','Recurso do projeto','image');
+    moveCommand('insert','[data-action="character"]','character','Personagem','character');
+    const nativeLibrary=panel.querySelector('[data-native-library]');
+    if(nativeLibrary){const heading=doc.createElement('span');heading.className='scene-tool-menu-heading';heading.textContent='Objetos e personagens';familyControls.get('insert').menu.append(heading);for(const button of nativeLibrary.querySelectorAll('[data-native-insert]')){const id=`native:${button.dataset.nativeInsert}`,label=button.textContent.trim(),icon=button.dataset.nativeInsert.includes('silhouette')?'character':'object';button.dataset.toolSelection=id;button.dataset.toolFamily='insert';button.dataset.toolKind='command';button.setAttribute('role','menuitem');button.classList.add('scene-tool-menu-item');button.innerHTML=`<span class="scene-tool-item-icon">${iconMarkup(icon)}</span><span>${label}</span>`;familyControls.get('insert').menu.append(button);toolEntries.set(id,{family:'insert',label,icon,button,kind:'command'});}nativeLibrary.remove();}
+    addModeItem('interaction','hotspot','Região clicável');
+    moveCommand('interaction','[data-action="button"]','button','Botão','button');
+    const inkButtons=[...panel.querySelectorAll('[data-ink-mode]')];
+    const inkFamily={pencil:'sketch',eraser:'sketch',arrow:'annotation',note:'annotation',mark:'annotation','':'select'};
+    const inkToolId={arrow:'annotation-arrow'};
+    const inkLabels={pencil:'Lápis',eraser:'Borracha','annotation-arrow':'Seta autoral',note:'Anotação textual',mark:'Marcação',select:'Selecionar'};
+    for(const button of inkButtons){const raw=button.dataset.inkMode;if(raw===''){button.remove();continue;}const id=inkToolId[raw]||raw,family=inkFamily[raw]||'select',controls=familyControls.get(family),label=inkLabels[id]||button.textContent.trim();button.dataset.toolSelection=id;button.dataset.toolFamily=family;button.dataset.toolKind='composer-command';button.setAttribute('role','menuitemradio');button.setAttribute('aria-checked','false');button.classList.add('scene-tool-menu-item');button.textContent=label;controls.menu.append(button);toolEntries.set(id,{family,label,icon:id==='annotation-arrow'?'arrow':id,button,kind:'command'});}
+    panel.querySelectorAll('[data-ink-editor] .scene-element-actions[role="group"]').forEach(group=>{if(!group.querySelector('button'))group.remove();});
+    for(const {family} of familyControls.values()){const remembered=lastTools[family.id];if(!toolEntries.has(remembered)||toolEntries.get(remembered).family!==family.id)lastTools[family.id]=family.defaultTool;}
+    saveLastTools();
+    const positionToolMenu=controls=>{const rect=controls.expand.getBoundingClientRect(),win=doc.defaultView,mobile=win.matchMedia('(max-width:740px)').matches,width=controls.menu.offsetWidth||220;let left,top;if(mobile){left=Math.max(8,Math.min(rect.left,win.innerWidth-width-8));top=rect.bottom+5;if(top>win.innerHeight-190)top=Math.max(8,rect.top-Math.min(controls.menu.offsetHeight||300,win.innerHeight-24)-5);}else{left=rect.right+7;top=Math.max(58,Math.min(rect.top,win.innerHeight-160));}Object.assign(controls.menu.style,{position:'fixed',left:`${left}px`,right:'auto',top:`${top}px`,maxHeight:`${Math.max(140,Math.min(560,win.innerHeight-top-10))}px`});};
+    const hideMenu=({restoreFocus=false}={})=>{for(const {expand,menu} of familyControls.values()){if(!menu.hidden){menu.hidden=true;expand.setAttribute('aria-expanded','false');menu.removeAttribute('style');if(restoreFocus)familyControls.get(menu.dataset.toolMenu)?.primary.focus({preventScroll:true});}}};
+    const menuForTool=id=>toolEntries.get(id)?.family||'select';
+    const renderToolState=tool=>{for(const {family,primary,expand,menu} of familyControls.values()){const active=menuForTool(tool)===family.id;primary.setAttribute('aria-pressed',String(active));primary.classList.toggle('is-tool-active',active);const remembered=lastTools[family.id]||family.defaultTool,entry=toolEntries.get(remembered),activeEntry=toolEntries.get(tool);setEntryIcon(primary,entry?.icon||remembered);const label=active&&activeEntry?.family===family.id?activeEntry.label:entry?.label||family.label;primary.setAttribute('aria-label',`${family.label}: ${label}${active?' (ativa)':''}`);primary.title=`${family.label} · ${label}`;for(const item of menu.querySelectorAll('[data-tool-selection]')){const selected=item.dataset.toolSelection===tool;item.setAttribute(item.getAttribute('role')==='menuitemradio'?'aria-checked':'data-tool-selected',String(selected));item.classList.toggle('is-tool-active',selected);}}};
+    const rememberTool=id=>{const entry=toolEntries.get(id);if(!entry)return;lastTools[entry.family]=id;saveLastTools();const controls=familyControls.get(entry.family);setEntryIcon(controls.primary,entry.icon);};
+    const activateEntry=id=>{const entry=toolEntries.get(id);if(!entry)return;rememberTool(id);hideMenu();if(entry.kind==='mode')composer?.setTool?.(id);else entry.button.click();};
+    const closeMenuFor=family=>{const controls=familyControls.get(family);if(!controls)return;controls.menu.hidden=true;controls.expand.setAttribute('aria-expanded','false');controls.menu.removeAttribute('style');};
+    toolFamilies.addEventListener('click',event=>{
+      const expand=event.target.closest('[data-tool-expand]');if(expand){const family=expand.dataset.toolExpand,controls=familyControls.get(family),opening=controls.menu.hidden;hideMenu();if(opening){controls.menu.hidden=false;controls.expand.setAttribute('aria-expanded','true');positionToolMenu(controls);const first=controls.menu.querySelector('button:not([disabled])');first?.focus({preventScroll:true});}return;}
+      const item=event.target.closest('[data-tool-selection]');if(item){const id=item.dataset.toolSelection;rememberTool(id);closeMenuFor(item.dataset.toolFamily);if(item.dataset.toolKind==='mode')composer?.setTool?.(id);queueMicrotask(()=>{if(doc.activeElement===item)familyControls.get(item.dataset.toolFamily)?.primary.focus({preventScroll:true});});return;}
+      const primary=event.target.closest('[data-tool-primary]');if(primary){const family=primary.dataset.toolPrimary,id=lastTools[family]||familyDefinitions.find(item=>item.id===family)?.defaultTool;activateEntry(id);return;}
+    });
+    for(const {menu} of familyControls.values())menu.addEventListener('keydown',event=>{if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;const items=[...menu.querySelectorAll('button:not([disabled])')],index=items.indexOf(event.target.closest('button'));if(!items.length||index<0)return;event.preventDefault();items[event.key==='Home'?0:event.key==='End'?items.length-1:(index+(event.key==='ArrowDown'?1:items.length-1))%items.length].focus();});
+    const isTextFocus=target=>Boolean(target?.closest?.('input,textarea,select,[contenteditable="true"],[role="textbox"]'));
+    const sceneActive=()=>doc.body.dataset.workArea==='scene'&&view.isConnected;
+    const isStageFocus=target=>target===doc.body||target===doc.documentElement||Boolean(target?.closest?.('.scene-viewport'));
+    let spacePreviousTool=null;
+    const onToolKeyDown=event=>{
+      if(event.key===' '&&sceneActive()&&!event.repeat&&!spacePreviousTool&&isStageFocus(event.target)&&!isTextFocus(event.target)&&!event.target.closest?.('button,a,[role="button"]')&&!composer?.hasActiveGesture?.()){
+        spacePreviousTool=composer?.getTool?.()||'select';composer?.setTool?.('pan');event.preventDefault();return;
+      }
+      if(event.key!=='Escape'||event.defaultPrevented||!sceneActive()||isTextFocus(event.target)||composer?.hasActiveGesture?.())return;
+      if([...familyControls.values()].some(item=>!item.menu.hidden)){event.preventDefault();event.stopPropagation();hideMenu({restoreFocus:true});return;}
+      const active=composer?.getTool?.()||'select';if(active!=='select'){event.preventDefault();event.stopPropagation();composer?.setTool?.('select');return;}
+      event.preventDefault();event.stopPropagation();composer?.clearSelection?.();
+    };
+    const onToolKeyUp=event=>{if(event.key!==' '||!spacePreviousTool)return;event.preventDefault();const previous=spacePreviousTool;spacePreviousTool=null;composer?.setTool?.(previous);};
+    doc.addEventListener('keydown',onToolKeyDown,true);doc.addEventListener('keyup',onToolKeyUp,true);doc.defaultView.addEventListener('blur',()=>{if(spacePreviousTool){const previous=spacePreviousTool;spacePreviousTool=null;composer?.setTool?.(previous);}});
+    doc.addEventListener('pointerdown',event=>{if(!toolRail.contains(event.target))hideMenu();},true);
+    panel.addEventListener('scene-tool-state-change',event=>renderToolState(event.detail?.tool||composer?.getTool?.()||'select'));
+    panel.addEventListener('scene-element-created',event=>{if(['image','character','native','text','button'].includes(event.detail?.type)){composer?.setTool?.('select');renderToolState('select');}});
+    renderToolState(composer?.getTool?.()||'select');
     const left=node('aside','scene-left-panel','<div class="scene-left-tabs" role="tablist" aria-label="Contexto do painel esquerdo"><button type="button" role="tab" aria-selected="false" data-left="documents">Documentos</button><button type="button" role="tab" aria-selected="true" data-left="layers">Camadas</button><button type="button" role="tab" aria-selected="false" data-left="resources">Recursos</button></div><div data-left-page="documents" hidden></div><div data-left-page="layers"></div><div data-left-page="resources" hidden><p>Adicionar à composição</p></div>');
     left.setAttribute('aria-label','Navegação da cena');
     const toolbar=node('div','scene-composition-toolbar');toolbar.setAttribute('role','toolbar');toolbar.setAttribute('aria-label','Ferramentas de composição');
@@ -19,15 +104,13 @@
     right.querySelector('[data-scope-help]').id='scene-scope-help';
     const scope=right.querySelector('select'),composition=right.querySelector('[data-scope="composition"]');
     const bottom=node('section','scene-moments-panel');bottom.setAttribute('aria-label','Momentos narrativos');bottom.append(moments);
-    const stage=node('section','scene-stage');stage.setAttribute('aria-label','Palco de composição');const host=surface.closest('.scene-viewport')||surface;host.before(stage);stage.append(host);
+    const stage=node('section','scene-stage');stage.setAttribute('aria-label','Palco de composição');const host=surface.closest('.scene-viewport')||surface;if(!host.hasAttribute('tabindex'))host.tabIndex=0;if(!host.hasAttribute('aria-label'))host.setAttribute('aria-label','Palco de composição. Espaço ativa temporariamente a panorâmica.');host.before(stage);stage.append(host);
     const originalActions=view.querySelector('.narrative-presentation-actions');header.append(originalActions);
     scope.setAttribute('aria-describedby','scene-scope-help');
     const screen=originalSettings.find(n=>n.matches('fieldset'));right.querySelector('[data-scope="experience"]').append(screen);
     originalSettings.filter(n=>n!==screen).forEach(n=>composition.append(n));
     const sceneSettings=[...body.children].filter(n=>n.matches('label.scene-check,details'));
     sceneSettings.forEach(n=>composition.append(n));
-    const add=body.querySelector('[data-action="image"]').parentElement;
-    left.querySelector('[data-left-page="resources"]').append(add);
     const resources=left.querySelector('[data-left-page="resources"]');
     const needPanel=node('section','scene-art-needs','<h3>Necessidades artísticas</h3><p class="scene-art-needs-intro">Fichas do projeto e necessidades locais da sequência. Associação é uma propriedade da ocorrência; estados de momentos não criam ocorrências adicionais.</p><label>Escopo<select data-art-needs-scope><option value="context">Esta sequência</option><option value="project">Projeto</option></select></label><label>Pesquisar<input type="search" data-art-needs-search placeholder="Nome, categoria ou descrição"></label><label>Ocorrências<select data-art-needs-occurrences><option value="all">Todas</option><option value="with">Com ocorrências</option><option value="without">Sem ocorrências</option></select></label><div data-art-needs-list role="list" aria-label="Necessidades artísticas"></div><button type="button" data-art-needs-create>Nova necessidade independente no projeto…</button><div data-art-needs-editor hidden></div><p data-art-needs-status role="status" aria-live="polite"></p>');
     resources.append(needPanel);

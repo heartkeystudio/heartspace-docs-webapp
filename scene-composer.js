@@ -13,6 +13,8 @@
     .scene-editing .scene-elements-layer .scene-element{pointer-events:auto;touch-action:none;cursor:move;user-select:none}
     .scene-editing .scene-element.scene-selected{outline:2px solid #e2e2e2;outline-offset:2px}
     .scene-editing .scene-element:hover:not(.scene-selected){outline:1px dashed #fff8}
+    .scene-transform-indicators-hidden .scene-element-tools,.scene-transform-indicators-hidden .scene-multi-tools{display:none!important}
+    .scene-transform-indicators-hidden .scene-element.scene-selected:not(.scene-erase-preview),.scene-transform-indicators-hidden .scene-element.scene-multi-selected:not(.scene-erase-preview){outline:none!important}
     .scene-element-tools{position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:100}
     .scene-element-tools button{position:absolute;display:block;width:var(--scene-handle-size,18px);height:var(--scene-handle-size,18px);min-width:0;min-height:0;border:2px solid #fff;border-radius:50%;background:#222;padding:0;pointer-events:auto;touch-action:none;transform:translate(-50%,-50%);box-shadow:0 0 0 1px #000}
     .scene-element-tools [data-handle=scale]{left:100%;top:100%;cursor:nwse-resize;border-radius:2px}
@@ -63,7 +65,7 @@
       </div></details>
       <div class="scene-element-actions"><button type="button" data-action="image">+ Imagem</button><button type="button" data-action="project-image">+ Recurso do projeto</button><button type="button" data-action="character">+ Personagem</button><button type="button" data-action="text">+ Texto</button><button type="button" data-action="button">+ Botão</button><button type="button" data-action="hotspot">+ Região clicável</button></div>
       <div class="scene-element-actions" aria-label="Primitivas geométricas"><button type="button" data-action="rectangle">+ Retângulo</button><button type="button" data-action="ellipse">+ Elipse</button><button type="button" data-action="line">+ Linha</button><button type="button" data-action="arrow">+ Seta</button></div>
-      <div class="scene-element-actions"><label>Ferramenta de desenho<select data-shape-draw-type><option value="">Selecione uma forma</option><option value="rectangle">Retângulo</option><option value="ellipse">Elipse</option><option value="line">Linha</option><option value="arrow">Seta</option></select></label><button type="button" data-shape-draw>Desenhar no palco</button></div>
+      <div class="scene-element-actions"><label>Ferramenta de desenho<select data-shape-draw-type><option value="">Selecione uma forma</option><option value="rectangle">Retângulo</option><option value="ellipse">Elipse</option><option value="line">Linha</option><option value="arrow">Seta</option><option value="hotspot">Região clicável</option></select></label><button type="button" data-shape-draw>Desenhar no palco</button></div>
       <details data-ink-editor><summary>Esboços e anotações</summary><div class="scene-composer-body">
         <div class="scene-element-actions" role="group" aria-label="Intenção de autoria"><button type="button" data-ink-mode="pencil" aria-pressed="false">Esboçar · lápis</button><button type="button" data-ink-mode="eraser" aria-pressed="false">Esboçar · apagar traço</button><button type="button" data-ink-mode="arrow" aria-pressed="false">Anotar · seta</button><button type="button" data-ink-mode="note" aria-pressed="false">Anotar · texto</button><button type="button" data-ink-mode="mark" aria-pressed="false">Anotar · marca</button><button type="button" data-ink-mode="" aria-pressed="true">Selecionar</button></div>
         <div class="scene-element-grid"><label>Cor<input data-ink-color type="color" value="#f2cf72"></label><label>Espessura<input data-ink-width type="number" min="0.5" max="20" step="0.5" value="2"></label></div>
@@ -155,12 +157,31 @@
     };
     parallaxPreview.addEventListener('change',() => setParallaxPreview(parallaxPreview.checked));
     doc.addEventListener('visibilitychange',() => { if (doc.hidden) setParallaxPreview(false); });
-    let key = '', selected = '', selectedIds = new Set(), selectedGroup = '', collapsedGroups = new Set(), uploadIntent = null, drag = null, marquee = null, shapeDrawType = '', inkMode = '', selectedAnnotationId = '', editingAnnotationId = '', annotationDraft = null, annotationDrag = null, eraseDrag = null, annotationEditorCommit = false;
+    let key = '', selected = '', selectedIds = new Set(), selectedGroup = '', collapsedGroups = new Set(), uploadIntent = null, drag = null, marquee = null, shapeDrawType = '', inkMode = '', panMode = false, panDrag = null, pendingInsert = null, selectedAnnotationId = '', editingAnnotationId = '', annotationDraft = null, annotationDrag = null, eraseDrag = null, annotationEditorCommit = false;
     const annotationLayer=doc.createElementNS('http://www.w3.org/2000/svg','svg');annotationLayer.classList.add('scene-annotation-layer');annotationLayer.setAttribute('viewBox','0 0 100 100');annotationLayer.setAttribute('preserveAspectRatio','none');annotationLayer.setAttribute('aria-label','Anotações exclusivas de autoria');surface.append(annotationLayer);
     const annotationNotesLayer=doc.createElement('div');annotationNotesLayer.className='scene-annotation-notes';annotationNotesLayer.setAttribute('aria-label','Anotações textuais de autoria');surface.append(annotationNotesLayer);
     const annotationEditor=doc.createElement('textarea');annotationEditor.className='scene-annotation-editor';annotationEditor.setAttribute('aria-label','Texto da anotação no palco');annotationEditor.hidden=true;surface.append(annotationEditor);
     const inkColor=panel.querySelector('[data-ink-color]'),inkWidth=panel.querySelector('[data-ink-width]');
-    const setInkMode=mode=>{if(annotationEditor&&!annotationEditor.hidden)finishAnnotationEdit(false);inkMode=mode;surface.classList.toggle('scene-ink-active',Boolean(mode));panel.querySelectorAll('[data-ink-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.inkMode===mode)));panel.querySelector('[data-ink-help]').textContent=({pencil:'Modo Esboçar ativo: arraste no palco para desenhar. Um gesto confirmado é uma operação reversível.',eraser:'Borracha ativa: arraste sobre os traços para removê-los inteiros. A prévia destaca o que será apagado; um gesto gera uma operação.',arrow:'Modo Anotar ativo: arraste para adicionar uma seta autoral; sobre um elemento, a anotação acompanhará sua posição.',note:'Modo Anotar ativo: clique no palco para escrever diretamente uma nota privada; sobre um elemento, ela ficará vinculada.',mark:'Modo Anotar ativo: arraste no palco para marcar uma área privada. Gestos curtos são cancelados.'})[mode]||'Modo Selecionar ativo.';};
+    const setInkMode=mode=>{if(annotationEditor&&!annotationEditor.hidden)finishAnnotationEdit(false);inkMode=mode;surface.classList.toggle('scene-ink-active',Boolean(mode));surface.classList.toggle('scene-transform-indicators-hidden',Boolean(panMode||shapeDrawType||mode));panel.querySelectorAll('[data-ink-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.inkMode===mode)));panel.querySelector('[data-ink-help]').textContent=({pencil:'Modo Esboçar ativo: arraste no palco para desenhar. Um gesto confirmado é uma operação reversível.',eraser:'Borracha ativa: arraste sobre os traços para removê-los inteiros. A prévia destaca o que será apagado; um gesto gera uma operação.',arrow:'Modo Anotar ativo: arraste para adicionar uma seta autoral; sobre um elemento, a anotação acompanhará sua posição.',note:'Modo Anotar ativo: clique no palco para escrever diretamente uma nota privada; sobre um elemento, ela ficará vinculada.',mark:'Modo Anotar ativo: arraste no palco para marcar uma área privada. Gestos curtos são cancelados.'})[mode]||'Modo Selecionar ativo.';};
+    const toolModes=new Set(['pencil','eraser','note','mark','annotation-arrow']);
+    const shapeTools=new Set(['rectangle','ellipse','line','arrow','hotspot']);
+    const currentTool=()=>panMode?'pan':pendingInsert?.toolId||(inkMode==='arrow'?'annotation-arrow':inkMode||shapeDrawType||'select');
+    const setTool=raw=>{
+      const preservePending=Boolean(pendingInsert&&(raw==='pan'||raw===pendingInsert.toolId));
+      if(!preservePending)pendingInsert=null;
+      const tool=preservePending&&raw===pendingInsert?.toolId?raw:shapeTools.has(raw)||toolModes.has(raw)||raw==='pan'?raw:'select';
+      shapeDrawType=shapeTools.has(tool)?tool:'';panMode=tool==='pan';
+      const selector=panel.querySelector('[data-shape-draw-type]'),drawButton=panel.querySelector('[data-shape-draw]');
+      if(selector){selector.value=shapeDrawType;selector.setAttribute('aria-label',shapeDrawType?`Ferramenta ativa: ${{rectangle:'retângulo',ellipse:'elipse',line:'linha',arrow:'seta',hotspot:'região clicável'}[shapeDrawType]}`:'Ferramenta de desenho');}
+      if(drawButton)drawButton.setAttribute('aria-pressed',String(Boolean(shapeDrawType)));
+      setInkMode(toolModes.has(tool)?(tool==='annotation-arrow'?'arrow':tool):'');
+      surface.classList.toggle('scene-pan-active',panMode);
+      if(panMode)panel.querySelector('[data-ink-help]').textContent='Panorâmica ativa: arraste o palco para navegar sem alterar a composição.';
+      else if(shapeDrawType)panel.querySelector('[data-ink-help]').textContent=`${{rectangle:'Retângulo',ellipse:'Elipse',line:'Linha',arrow:'Seta',hotspot:'Região clicável'}[shapeDrawType]} ativo. Arraste no palco para criar; a ferramenta permanece ativa.`;
+      panel.dispatchEvent(new win.CustomEvent('scene-tool-state-change',{bubbles:true,detail:{tool:currentTool()}}));
+      return currentTool();
+    };
+    const announceElementCreated=(type,elementId)=>panel.dispatchEvent(new win.CustomEvent('scene-element-created',{bubbles:true,detail:{type,id:elementId}}));
     const annotationPoint=(annotation,presentation)=>{const item=(presentation.elements||[]).find(candidate=>candidate.id===annotation.anchor_element_id);return item?{x:item.x+item.width*annotation.anchor.x/100,y:item.y+item.height*annotation.anchor.y/100}:{x:annotation.x,y:annotation.y};};
     const minimumMarkAxisPixels=8;
     const markGeometry=(start,end,rect)=>{const width=Math.abs(end.x-start.x),height=Math.abs(end.y-start.y),widthPixels=width*Math.max(1,rect.width)/100,heightPixels=height*Math.max(1,rect.height)/100;if(widthPixels<minimumMarkAxisPixels||heightPixels<minimumMarkAxisPixels)return null;const x=Math.min(start.x,end.x),y=Math.min(start.y,end.y);return{x,y,width:Math.min(width,100-x),height:Math.min(height,100-y)};};
@@ -698,17 +719,40 @@
       value.elements = value.elements.map(item => item.id === selected ? media.element({...item,...changes}) : item);
       commit(value,state.key,populate);
     };
-    const add = (type,asset = null) => {
+    const add = (type,asset = null,point = null) => {
       const state = context(), value = media.presentation(state.presentation);
-      if (!state.editable) return;
-      if (value.elements.length >= 80) { status.textContent = 'A cena já possui 80 elementos.'; return; }
+      if (!state.editable) return false;
+      if (value.elements.length >= 80) { status.textContent = 'A cena já possui 80 elementos.'; return false; }
       const character = state.characters.find(item => item.portrait) || state.characters[0];
-      if (type === 'character' && !character) { status.textContent = 'Cadastre um personagem na biblioteca do projeto primeiro.'; return; }
+      if (type === 'character' && !character) { status.textContent = 'Cadastre um personagem na biblioteca do projeto primeiro.'; return false; }
       selected = id(); setSelection([selected]); key = state.key;
       const shape=['rectangle','ellipse','line','arrow'].includes(type);
-      value.elements.push(media.element({id:selected,type,asset,character_id:type === 'character' ? character?.id : '',name:asset?.name || (type === 'character' ? character?.name : ''),text:type === 'text' ? 'Seu texto aqui' : '',...(shape?{x:38,y:38,width:24,height:18,anchor_x:0,anchor_y:0,fill:'#477b9b',stroke:'#f2cf72',stroke_width:2,x1:0,y1:0,x2:100,y2:100}:{}),...(['button','hotspot'].includes(type) ? {font_size:24} : {})}));
+      const placementSize={image:[40,65],character:[40,65],text:[60,20],button:[24,10]}[type];
+      const placed=point&&placementSize?{x:Math.max(0,Math.min(100-placementSize[0],point.x-placementSize[0]/2)),y:Math.max(0,Math.min(100-placementSize[1],point.y-placementSize[1]/2)),width:placementSize[0],height:placementSize[1],anchor_x:0,anchor_y:0}:{};
+      value.elements.push(media.element({id:selected,type,asset,character_id:type === 'character' ? character?.id : '',name:asset?.name || (type === 'character' ? character?.name : ''),text:type === 'text' ? 'Seu texto aqui' : '',...placed,...(shape?{x:38,y:38,width:24,height:18,anchor_x:0,anchor_y:0,fill:'#477b9b',stroke:'#f2cf72',stroke_width:2,x1:0,y1:0,x2:100,y2:100}:{}),...(['button','hotspot'].includes(type) ? {font_size:24} : {})}));
       if(shape)value.scene_primitives_version=1;
-      if (commit(value,state.key,true)) { status.textContent = type === 'character' && !character?.portrait ? 'Adicione um retrato a este personagem na biblioteca do projeto.' : ''; fields.find(field => field.dataset.field === 'name').focus(); }
+      if (commit(value,state.key,true)) { status.textContent = type === 'character' && !character?.portrait ? 'Adicione um retrato a este personagem na biblioteca do projeto.' : ''; announceElementCreated(type,selected); const editField=fields.find(field=>field.dataset.field===(type==='text'?'text':'name'));editField?.focus();if(type==='text')editField?.select();return true; }
+      return false;
+    };
+    const armInsertion=(toolId,type,asset=null,nativeId='')=>{
+      const state=context(),value=media.presentation(state.presentation);
+      if(!state.editable)return false;
+      if(value.elements.length>=80){status.textContent='A cena já possui 80 elementos.';return false;}
+      if(type==='character'&&!state.characters.length){status.textContent='Cadastre um personagem na biblioteca do projeto primeiro.';return false;}
+      pendingInsert={toolId,type,asset,nativeId,key:state.key};
+      shapeDrawType='';panMode=false;setInkMode('');surface.classList.remove('scene-pan-active');
+      status.textContent=`${nativeId?'Objeto':type==='button'?'Botão':type==='text'?'Texto':type==='character'?'Personagem':'Imagem'} selecionado. Clique no palco para posicioná-lo; Esc cancela.`;
+      panel.dispatchEvent(new win.CustomEvent('scene-tool-state-change',{bubbles:true,detail:{tool:currentTool()}}));
+      return true;
+    };
+    const addNative=(nativeId,point)=>{
+      const state=context(),value=media.presentation(state.presentation);if(!state.editable||value.elements.length>=80)return false;
+      const labels={door:'Porta',window:'Janela',table:'Mesa',chair:'Cadeira',phone:'Telefone',book:'Livro',key:'Chave',box:'Caixa','portrait-silhouette':'Silhueta de retrato','full-body-silhouette':'Silhueta de corpo inteiro','group-silhouette':'Silhueta de grupo'},isCharacter=nativeId.includes('silhouette'),elementId=id();
+      const element={id:elementId,type:'native',native_id:nativeId,name:labels[nativeId],x:Math.max(12,Math.min(88,point.x)),y:Math.max(21,Math.min(79,point.y)),width:24,height:42,anchor_x:50,anchor_y:50,fill:'#d6bd8a',stroke:'#263747',stroke_width:2};
+      if(isCharacter){const needId=artNeedId();value.art_needs=value.art_needs||[];value.art_needs.push({id:needId,name:'',category:'character',description:''});value.art_needs_version=1;element.art_need_id=needId;}
+      value.elements.push(media.element(element));selected=elementId;setSelection([elementId]);
+      if(!commit(value,state.key,true)){setSelection([]);return false;}
+      status.textContent=isCharacter?'Placeholder de personagem inserido.':'Objeto genérico inserido sem necessidade artística.';announceElementCreated('native',elementId);return true;
     };
     list.multiple = true;
     list.addEventListener('change',() => { setSelection([...list.selectedOptions].map(option => option.value)); render(); });
@@ -774,22 +818,16 @@
       if(button.matches('[data-apply-representation]')){const state=context(),item=getItem(state),id=panel.querySelector('[data-representation-select]').value;if(!item||!id)return;showRepresentationComparison({documentId:state.documentId,sequenceId:state.sequenceId,elementId:item.id},null,id);return;}
       if(button.matches('[data-return-provisional]')){const state=context(),item=getItem(state);if(!item)return;options.returnToProvisional?.({documentId:state.documentId,sequenceId:state.sequenceId,elementId:item.id}).then(()=>{status.textContent='A representação provisória foi restaurada; as propriedades atuais foram preservadas.';render();}).catch(error=>{status.textContent=error.message||'Não foi possível retornar à representação provisória.';});return;}
       if(button.matches('[data-independent-representation]')){const state=context(),item=getItem(state),representationId=item?.visual_representation_id||item?.visual_representation?.id;if(!representationId)return;button.disabled=true;options.makeRepresentationIndependent?.({documentId:state.documentId,sequenceId:state.sequenceId,elementId:item.id},representationId).then(()=>{status.textContent='Esta ocorrência agora usa uma identidade artística independente; a aparência foi preservada.';render();}).catch(error=>{status.textContent=error.message||'Não foi possível separar esta representação.';}).finally(()=>{button.disabled=false;});return;}
-      if(button.matches('[data-ink-mode]')){selectedAnnotationId='';setInkMode(button.dataset.inkMode);render();return;}
+      if(button.matches('[data-ink-mode]')){selectedAnnotationId='';setTool(button.dataset.inkMode==='arrow'?'annotation-arrow':button.dataset.inkMode||'select');render();return;}
       if(button.matches('[data-annotation-action]')){const state=context(),value=media.presentation(state.base||state.presentation),annotation=value.annotations.find(item=>item.id===selectedAnnotationId);if(!annotation)return;const action=button.dataset.annotationAction;if(action==='edit'){openAnnotationEditor(annotation);return;}if(action==='remove'){writeAnnotation(state,value.annotations.filter(item=>item.id!==annotation.id));status.textContent='Anotação removida. Desfaça para restaurá-la.';return;}if(action==='detach'&&annotation.anchor_element_id){const position=annotationPoint(annotation,state.presentation),copy={...annotation,x:position.x,y:position.y};delete copy.anchor_element_id;delete copy.anchor;writeAnnotation(state,value.annotations.map(item=>item.id===annotation.id?copy:item));status.textContent='Anotação desanexada sem alterar sua posição visível.';return;}}
       if(button.dataset.nativeInsert){
-        const state=context(),value=media.presentation(state.presentation),nativeId=button.dataset.nativeInsert;if(value.elements.length>=80){status.textContent='A cena já possui 80 elementos.';return;}
-        const labels={door:'Porta',window:'Janela',table:'Mesa',chair:'Cadeira',phone:'Telefone',book:'Livro',key:'Chave',box:'Caixa','portrait-silhouette':'Silhueta de retrato','full-body-silhouette':'Silhueta de corpo inteiro','group-silhouette':'Silhueta de grupo'},isCharacter=nativeId.includes('silhouette'),elementId=id();
-        const element={id:elementId,type:'native',native_id:nativeId,name:labels[nativeId],x:38,y:28,width:24,height:42,anchor_x:50,anchor_y:50,fill:'#d6bd8a',stroke:'#263747',stroke_width:2};
-        if(isCharacter){const needId=artNeedId();value.art_needs=value.art_needs||[];value.art_needs.push({id:needId,name:'',category:'character',description:''});value.art_needs_version=1;element.art_need_id=needId;}
-        value.elements.push(media.element(element));selected=elementId;setSelection([elementId]);commit(value,state.key,true);status.textContent=isCharacter?'Placeholder de personagem inserido.':'Objeto genérico inserido sem necessidade artística.';return;
+        armInsertion(`native:${button.dataset.nativeInsert}`,'native',null,button.dataset.nativeInsert);return;
       }
       if(button.matches('[data-placeholder-action="new"]')){const state=context(),item=getItem(state);if(!item)return;button.disabled=true;options.artNeedCreateForOccurrence?.({documentId:state.documentId,sequenceId:state.sequenceId,elementId:item.id}).then(result=>{status.textContent=result?.upgraded?'Formato v5 confirmado; necessidade local criada e vinculada em uma operação.':'Necessidade criada e vinculada em uma operação reversível.';}).catch(error=>{status.textContent=error.message||'A criação foi cancelada ou não pôde ser concluída.';}).finally(()=>render());return;}
       if(button.matches('[data-placeholder-action="independent"]')){const state=context(),item=getItem(state),baseItem=(state.base||state.presentation).elements.find(candidate=>candidate.id===item?.id),needId=baseItem?.art_need_id||item?.art_need_id;if(!item||!needId||state.schemaVersion<7)return;button.disabled=true;options.artNeedIndependent?.({documentId:state.documentId,sequenceId:state.sequenceId,elementId:item.id},{shared:true,id:needId}).then(()=>{status.textContent='Ocorrência tornada independente; nome, categoria e descrição foram copiados para uma nova identidade.';}).catch(error=>{status.textContent=error.message||'Não foi possível tornar a ocorrência independente.';}).finally(()=>render());return;}
       if(button.matches('[data-shape-draw]')){
-        shapeDrawType=panel.querySelector('[data-shape-draw-type]').value;
-        panel.querySelector('[data-shape-draw-type]').setAttribute('aria-label',shapeDrawType?`Ferramenta ativa: ${shapeDrawType}`:'Ferramenta de desenho');
-        status.textContent=shapeDrawType?`Ferramenta ${({rectangle:'retângulo',ellipse:'elipse',line:'linha',arrow:'seta'})[shapeDrawType]} ativa. Arraste no palco; um clique insere uma forma inicial.`:'Escolha uma forma para desenhar.';
-        button.setAttribute('aria-pressed',String(Boolean(shapeDrawType))); return;
+        setTool(panel.querySelector('[data-shape-draw-type]').value||'select');
+        status.textContent=shapeDrawType?`Ferramenta ativa: ${shapeDrawType}. Arraste no palco; a ferramenta permanece ativa.`:'Modo Selecionar ativo.';return;
       }
       if (button.dataset.parallaxPreset !== undefined) { const [parallax_x,parallax_y] = button.dataset.parallaxPreset.split(',').map(Number); change({parallax_x,parallax_y},true); return; }
       if (button.dataset.preset) { change({x:Number(button.dataset.preset),y:100,anchor_x:50,anchor_y:100,scale:1,rotation:0},true); return; }
@@ -803,14 +841,16 @@
             if (target) {
               if (!media.presentation(context().presentation).elements.some(item => item.id === target)) return;
               setSelection([target]); change({asset},true);
-            } else add('image',asset);
+            } else armInsertion('project-image','image',asset);
             status.textContent = asset.project_ref ? 'Recurso vinculado com cópia offline.' : 'Cópia independente aplicada.';
           } catch (error) { if (context().key === expected) status.textContent = error.message || 'Não foi possível vincular o recurso.'; }
         })();
         return;
       }
       if (action === 'image' || action === 'replace' || action==='replace-native') { uploadIntent = {key:state.key,id:action === 'replace'||action==='replace-native' ? selected : '',replaceVisual:action==='replace'||action==='replace-native'}; upload.click(); return; }
-      if (['character','text','button','hotspot','rectangle','ellipse','line','arrow'].includes(action)) { add(action); return; }
+      if(['character','text','button'].includes(action)){armInsertion(action,action);return;}
+      if(action==='hotspot'){setTool('hotspot');return;}
+      if (['rectangle','ellipse','line','arrow'].includes(action)) { setTool(action); return; }
       if (index < 0) return;
       if (action === 'remove') { value.elements.splice(index,1); setSelection([]); }
       if (action === 'duplicate') {
@@ -849,7 +889,7 @@
         } else if (intent.id) {
           if (!media.presentation(state.presentation).elements.some(item => item.id === intent.id)) return;
           setSelection([intent.id]); change({asset},true); status.textContent = '';
-        } else add('image',asset);
+        } else armInsertion('image','image',asset);
       } catch (error) { if (context().key === intent.key) status.textContent = error.message || 'Não foi possível importar a imagem.'; }
     });
     const drawingRect = () => surface.querySelector('.scene-elements-layer')?.getBoundingClientRect() || surface.getBoundingClientRect();
@@ -858,9 +898,22 @@
     };
     const inkId=prefix=>`${prefix}-${win.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2)}`;
     const sketchFromPoints=(current,points)=>{
-      const xs=points.map(point=>point.x),ys=points.map(point=>point.y),x=Math.max(0,Math.min(100,Math.min(...xs))),y=Math.max(0,Math.min(100,Math.min(...ys))),width=Math.max(.1,Math.min(100-x,Math.max(...xs)-x)),height=Math.max(.1,Math.min(100-y,Math.max(...ys)-y));
+      const xs=points.map(point=>point.x),ys=points.map(point=>point.y),minX=Math.min(...xs),minY=Math.min(...ys),maxX=Math.max(...xs),maxY=Math.max(...ys);
+      // v10 normalizes scene element dimensions to at least 1%; expand a thin bounds symmetrically before mapping points so narrow-axis motion is not magnified.
+      const width=Math.min(100,Math.max(1,maxX-minX)),height=Math.min(100,Math.max(1,maxY-minY)),x=Math.max(0,Math.min(100-width,(minX+maxX-width)/2)),y=Math.max(0,Math.min(100-height,(minY+maxY-height)/2));
       const normalized=points.map(point=>({x:Math.max(0,Math.min(100,(point.x-x)/width*100)),y:Math.max(0,Math.min(100,(point.y-y)/height*100))}));
       const value=media.presentation(current.original);value.scene_ink_version=1;value.elements.push(media.element({id:current.id,type:'sketch',name:'Esboço',x,y,width,height,anchor_x:0,anchor_y:0,stroke:inkColor.value,stroke_width:Number(inkWidth.value)||2,points:normalized}));return value;
+    };
+    const appendPencilSamples=event=>{
+      if(!inkDrag||inkDrag.mode!=='pencil'||inkDrag.overflow)return false;
+      const coalesced=typeof event.getCoalescedEvents==='function'?event.getCoalescedEvents():[],samples=coalesced?.length?coalesced:[event];let changed=false;
+      for(const sample of samples){
+        if(Math.hypot(sample.clientX-inkDrag.lastClientX,sample.clientY-inkDrag.lastClientY)<.25)continue;
+        if(inkDrag.points.length>=2048){inkDrag.overflow=true;status.textContent='Gesto muito detalhado: limite seguro atingido. Solte para cancelar sem salvar ou desfaça o gesto.';break;}
+        const point=pointer(sample,inkDrag.rect),last=inkDrag.points.at(-1);if(point.x===last.x&&point.y===last.y){inkDrag.lastClientX=sample.clientX;inkDrag.lastClientY=sample.clientY;continue;}
+        inkDrag.points.push(point);inkDrag.lastClientX=sample.clientX;inkDrag.lastClientY=sample.clientY;changed=true;
+      }
+      if(changed){inkDrag.value=sketchFromPoints(inkDrag,inkDrag.points);options.preview(inkDrag.value);}return changed;
     };
     const anchorFor=(item,point)=>item?{anchor_element_id:item.id,anchor:{x:Math.max(-300,Math.min(300,(point.x-item.x)/Math.max(1,item.width)*100)),y:Math.max(-300,Math.min(300,(point.y-item.y)/Math.max(1,item.height)*100))}}:{};
     const writeAnnotation=(state,annotations,visible)=>{const value=media.presentation(state.base||state.presentation);value.scene_ink_version=1;value.annotations=annotations;if(visible!==undefined)value.annotations_visible=visible;if(options.writeStructure?.(state.key,value)){selectedAnnotationId=annotations.some(item=>item.id===selectedAnnotationId)?selectedAnnotationId:'';render();return true;}return false;};
@@ -877,14 +930,16 @@
     annotationLayer.addEventListener('dblclick',editAnnotationFromEvent);annotationNotesLayer.addEventListener('dblclick',editAnnotationFromEvent);
     annotationLayer.addEventListener('keydown',activateAnnotationFromKeyboard);annotationNotesLayer.addEventListener('keydown',activateAnnotationFromKeyboard);
     let inkDrag=null;
+    const shapeGestureThresholdPixels=4;
     const drawnPrimitive = (current,point,quick=false) => {
       const a=current.start,b=point,type=current.shapeType,dx=b.x-a.x,dy=b.y-a.y;
       let x,y,width,height,x1=0,y1=0,x2=100,y2=100;
       if(quick){width=24;height=18;x=a.x-width/2;y=a.y-height/2;}
-      else {x=Math.min(a.x,b.x);y=Math.min(a.y,b.y);width=Math.max(1,Math.abs(dx));height=Math.max(1,Math.abs(dy));if(dx<0){x1=100;x2=0;}if(dy<0){y1=100;y2=0;}}
+      else {x=Math.min(a.x,b.x);y=Math.min(a.y,b.y);width=Math.max(100/Math.max(1,current.rect.width),Math.abs(dx));height=Math.max(100/Math.max(1,current.rect.height),Math.abs(dy));x1=dx<0?100:0;x2=dx<0?0:100;y1=dy<0?100:0;y2=dy<0?0:100;if(Math.abs(dx)<.001)x1=x2=50;if(Math.abs(dy)<.001)y1=y2=50;}
+      if(quick){x=Math.max(0,Math.min(100-width,x));y=Math.max(0,Math.min(100-height,y));}
       const value=media.presentation(current.original);
-      value.scene_primitives_version=1;
-      value.elements.push(media.element({id:current.elementId,type,name:({rectangle:'Retângulo',ellipse:'Elipse',line:'Linha',arrow:'Seta'})[type],x,y,width,height,anchor_x:0,anchor_y:0,fill:'#477b9b',stroke:'#f2cf72',stroke_width:2,x1,y1,x2,y2}));
+      if(type!=='hotspot')value.scene_primitives_version=1;
+      value.elements.push(media.element({id:current.elementId,type,name:({rectangle:'Retângulo',ellipse:'Elipse',line:'Linha',arrow:'Seta',hotspot:'Região clicável'})[type],x,y,width,height,anchor_x:0,anchor_y:0,fill:type==='hotspot'?'#0c8ce922':'#477b9b',stroke:type==='hotspot'?'#d6ad76':'#f2cf72',stroke_width:2,x1,y1,x2,y2,font_size:type==='hotspot'?24:undefined}));
       return value;
     };
     const paintMarquee = point => {
@@ -944,18 +999,20 @@
       if(event.target===annotationEditor)return;
       if(!annotationEditor.hidden)finishAnnotationEdit(false);
       const state=context(),node=event.target.closest('[data-scene-element]'),multiHandle=event.target.closest('[data-multi-handle]');
+      if(panMode&&event.button===0&&!event.target.closest('input,textarea,select,[contenteditable="true"],[role="textbox"],button')){const host=surface.closest('.scene-viewport')||surface;panDrag={pointerId:event.pointerId,x:event.clientX,y:event.clientY,left:host.scrollLeft,top:host.scrollTop,host};host.classList.add('scene-pan-dragging');event.preventDefault();surface.setPointerCapture(event.pointerId);return;}
       if (!state.editable || event.button !== 0) return;
+      if(pendingInsert){if(pendingInsert.key!==state.key){pendingInsert=null;setTool('select');return;}event.preventDefault();event.stopPropagation();const rect=surface.getBoundingClientRect();drag={key:state.key,pointerId:event.pointerId,start:pointer(event,rect),rect,mode:'point-insert',intent:{...pendingInsert},original:media.presentation(state.presentation)};surface.setPointerCapture(event.pointerId);return;}
       const annotationNode=event.target.closest('[data-annotation-id]');if(annotationNode){const annotationId=annotationNode.dataset.annotationId,annotation=state.presentation.annotations?.find(item=>item.id===annotationId);if(!annotation)return;selectedGroup='';setSelection([]);if(inkMode===''&&selectedAnnotationId===annotationId){const rect=surface.getBoundingClientRect(),start=pointer(event),position=annotationPoint(annotation,state.presentation),target=(state.presentation.elements||[]).find(item=>item.id===annotation.anchor_element_id);annotationDrag={key:state.key,pointerId:event.pointerId,id:annotationId,start,position,original:annotation,preview:{...annotation},target,rect,moved:false};event.preventDefault();event.stopPropagation();surface.setPointerCapture(event.pointerId);return;}selectedAnnotationId=annotationId;render();return;}
       if(inkMode==='eraser'&&(event.target===surface||event.target.classList.contains('scene-elements-layer')||node)){event.preventDefault();event.stopPropagation();eraseDrag={key:state.key,pointerId:event.pointerId,original:media.presentation(state.presentation),ids:new Set(),locked:false};collectEraseCandidate(node,state.base||state.presentation);surface.setPointerCapture(event.pointerId);return;}
       if(['pencil','arrow','note','mark'].includes(inkMode)&&(event.target===surface||event.target.classList.contains('scene-elements-layer')||node)){
         if(inkMode==='pencil'&&state.presentation.elements.length>=80){status.textContent='A composição chegou ao limite atual de 80 elementos; nenhum traço foi descartado.';return;}
         event.preventDefault();event.stopPropagation();const rect=drawingRect(),point=pointer(event,rect),item=node?state.presentation.elements.find(candidate=>candidate.id===node.dataset.sceneElement):null;
-        inkDrag={key:state.key,pointerId:event.pointerId,mode:inkMode,start:point,points:[point],rect,original:media.presentation(state.presentation),link:anchorFor(item,point)};
+        inkDrag={key:state.key,pointerId:event.pointerId,mode:inkMode,start:point,points:[point],rect,original:media.presentation(state.presentation),link:anchorFor(item,point),lastClientX:event.clientX,lastClientY:event.clientY};
         if(inkMode==='pencil'){inkDrag.id=inkId('element');inkDrag.value=sketchFromPoints(inkDrag,inkDrag.points);options.preview(inkDrag.value);}
         if(inkMode==='mark')renderAnnotations();surface.setPointerCapture(event.pointerId);return;
       }
       if(event.target.closest('[data-multi-action]'))return;
-      if(!node&&!multiHandle){if(event.target===surface||event.target.classList.contains('scene-elements-layer')){event.preventDefault();if(shapeDrawType){const start=pointer(event),elementId=id(),original=media.presentation(state.presentation);drag={key:state.key,pointerId:event.pointerId,start,rect:surface.getBoundingClientRect(),mode:'shape-insert',shapeType:shapeDrawType,elementId,original,value:drawnPrimitive({start,shapeType:shapeDrawType,elementId,original},start,true)};preview(drag.value);surface.setPointerCapture(event.pointerId);return;}const additive=event.shiftKey||event.ctrlKey||event.metaKey,point={x:event.clientX,y:event.clientY};marquee={key:state.key,pointerId:event.pointerId,start:point,point,initial:[...selectedIds],additive};surface.setPointerCapture(event.pointerId);}return;}
+      if(!node&&!multiHandle){if(event.target===surface||event.target.classList.contains('scene-elements-layer')){event.preventDefault();if(shapeDrawType){const rect=surface.getBoundingClientRect(),start=pointer(event,rect),elementId=id(),original=media.presentation(state.presentation);drag={key:state.key,pointerId:event.pointerId,start,rect,mode:'shape-insert',shapeType:shapeDrawType,elementId,original,value:original};surface.setPointerCapture(event.pointerId);return;}const additive=event.shiftKey||event.ctrlKey||event.metaKey,point={x:event.clientX,y:event.clientY};marquee={key:state.key,pointerId:event.pointerId,start:point,point,initial:[...selectedIds],additive};surface.setPointerCapture(event.pointerId);}return;}
       event.preventDefault(); event.stopPropagation();
       if(node){const id=node.dataset.sceneElement,modifier=event.shiftKey||event.ctrlKey||event.metaKey;if(modifier){const next=new Set(selectedIds);if(next.has(id))next.delete(id);else next.add(id);setSelection(next);render();return;}if(!selectedIds.has(id))setSelection([id]);}
       if(subtreeLocked(state.base||state.presentation,selectedIds)){render();status.textContent='A seleção contém conteúdo bloqueado. Você pode identificá-lo e desbloqueá-lo pela árvore de Camadas.';return;}
@@ -967,21 +1024,23 @@
       surface.setPointerCapture(event.pointerId);
     });
     surface.addEventListener('pointermove',event => {
+      if(panDrag&&panDrag.pointerId===event.pointerId){panDrag.host.scrollLeft=panDrag.left-(event.clientX-panDrag.x);panDrag.host.scrollTop=panDrag.top-(event.clientY-panDrag.y);return;}
       if(eraseDrag&&eraseDrag.pointerId===event.pointerId){const hits=doc.elementsFromPoint?.(event.clientX,event.clientY)||[doc.elementFromPoint(event.clientX,event.clientY)];collectEraseCandidate(hits,context().base||context().presentation);return;}
       if(annotationDrag&&annotationDrag.pointerId===event.pointerId){const point=pointer(event),dx=point.x-annotationDrag.start.x,dy=point.y-annotationDrag.start.y;if(Math.hypot(dx*annotationDrag.rect.width/100,dy*annotationDrag.rect.height/100)<2)return;const x=Math.max(0,Math.min(100,annotationDrag.position.x+dx)),y=Math.max(0,Math.min(100,annotationDrag.position.y+dy)),preview={...annotationDrag.original,x,y};if(annotationDrag.target){preview.anchor={x:Math.max(-300,Math.min(300,(x-annotationDrag.target.x)/Math.max(1,annotationDrag.target.width)*100)),y:Math.max(-300,Math.min(300,(y-annotationDrag.target.y)/Math.max(1,annotationDrag.target.height)*100))};}annotationDrag.preview=preview;annotationDrag.moved=true;renderAnnotations();return;}
-      if(inkDrag&&inkDrag.pointerId===event.pointerId){const point=pointer(event,drawingRect()),last=inkDrag.points.at(-1),distance=Math.hypot((point.x-last.x)*inkDrag.rect.width/100,(point.y-last.y)*inkDrag.rect.height/100);if(distance>=1){if(inkDrag.points.length>=2048){inkDrag.overflow=true;status.textContent='Gesto muito detalhado: limite seguro atingido. Solte para cancelar sem salvar ou desfaça o gesto.';return;}inkDrag.points.push(point);if(inkDrag.mode==='pencil'){inkDrag.value=sketchFromPoints(inkDrag,inkDrag.points);options.preview(inkDrag.value);}else if(inkDrag.mode==='arrow'||inkDrag.mode==='mark')renderAnnotations();}return;}
+      if(inkDrag&&inkDrag.pointerId===event.pointerId){if(inkDrag.mode==='pencil'){appendPencilSamples(event);return;}const point=pointer(event,inkDrag.rect),last=inkDrag.points.at(-1),distance=Math.hypot((point.x-last.x)*inkDrag.rect.width/100,(point.y-last.y)*inkDrag.rect.height/100);if(distance>=1){if(inkDrag.points.length>=2048){inkDrag.overflow=true;status.textContent='Gesto muito detalhado: limite seguro atingido. Solte para cancelar sem salvar ou desfaça o gesto.';return;}inkDrag.points.push(point);if(inkDrag.mode==='arrow'||inkDrag.mode==='mark')renderAnnotations();}return;}
       if(marquee&&marquee.pointerId===event.pointerId){const point={x:event.clientX,y:event.clientY};marquee.point=point;if(Math.hypot(point.x-marquee.start.x,point.y-marquee.start.y)>=4)paintMarquee(point);return;}
       if (!drag || drag.pointerId !== event.pointerId) return;
       const state=context();if(!state.editable||state.key!==drag.key){drag=null;preview(state.presentation);render();return;}
-      if(drag.mode==='shape-insert'){const point=pointer(event),distance=Math.hypot((point.x-drag.start.x)*drag.rect.width/100,(point.y-drag.start.y)*drag.rect.height/100);if(distance>=3){drag.value=drawnPrimitive(drag,point);preview(drag.value);mark();}return;}
+      if(drag.mode==='shape-insert'){const point=pointer(event,drag.rect),distance=Math.hypot((point.x-drag.start.x)*drag.rect.width/100,(point.y-drag.start.y)*drag.rect.height/100);if(distance>=shapeGestureThresholdPixels){drag.value=drawnPrimitive(drag,point);drag.previewVisible=true;preview(drag.value);}else if(drag.previewVisible){drag.value=drag.original;drag.previewVisible=false;preview(drag.original);}return;}
       const point=drag.mode==='group-rotate'||drag.mode==='group-scale'?{x:event.clientX,y:event.clientY}:pointer(event);
       drag.value=applyGroupPreview(drag,point);
       preview(drag.value); mark(); renderAnnotations(drag.value);
     });
     const finish = (event,cancelled = false) => {
+      if(panDrag&&event.pointerId===panDrag.pointerId){const current=panDrag;panDrag=null;if(surface.hasPointerCapture(event.pointerId))surface.releasePointerCapture(event.pointerId);current.host.classList.remove('scene-pan-dragging');return;}
       if(eraseDrag&&event.pointerId===eraseDrag.pointerId){const current=eraseDrag;eraseDrag=null;if(surface.hasPointerCapture(event.pointerId))surface.releasePointerCapture(event.pointerId);const latest=context();if(cancelled||latest.key!==current.key||!latest.editable||!current.ids.size){render();if(current.locked&&!current.ids.size)status.textContent='Nenhum traço desbloqueado foi removido.';return;}const value=media.presentation(latest.presentation);value.elements=value.elements.filter(item=>!current.ids.has(item.id));setSelection([...selectedIds].filter(id=>!current.ids.has(id)));if(commit(value,current.key,true))status.textContent=`${current.ids.size} traço${current.ids.size===1?'':'s'} removido${current.ids.size===1?'':'s'} em um gesto. Desfaça para restaurar.`;return;}
       if(annotationDrag&&event.pointerId===annotationDrag.pointerId){const current=annotationDrag;annotationDrag=null;if(surface.hasPointerCapture(event.pointerId))surface.releasePointerCapture(event.pointerId);const latest=context();if(!cancelled&&current.moved&&latest.key===current.key&&latest.editable){const annotations=[...(latest.presentation.annotations||[])],index=annotations.findIndex(item=>item.id===current.id);if(index>=0){annotations[index]=current.preview;writeAnnotation(latest,annotations);status.textContent='Anotação reposicionada. Desfaça para restaurá-la.';return;}}renderAnnotations();return;}
-      if(inkDrag&&event.pointerId===inkDrag.pointerId){const current=inkDrag;inkDrag=null;if(surface.hasPointerCapture(event.pointerId))surface.releasePointerCapture(event.pointerId);const latest=context();if(cancelled||current.overflow||latest.key!==current.key||!latest.editable){if(current.overflow)status.textContent='Gesto cancelado: a composição foi preservada sem cortes.';options.preview(latest.presentation);render();return;}
+      if(inkDrag&&event.pointerId===inkDrag.pointerId){if(inkDrag.mode==='pencil'&&!cancelled)appendPencilSamples(event);const current=inkDrag;inkDrag=null;if(surface.hasPointerCapture(event.pointerId))surface.releasePointerCapture(event.pointerId);const latest=context();if(cancelled||current.overflow||latest.key!==current.key||!latest.editable){if(current.overflow)status.textContent='Gesto cancelado: a composição foi preservada sem cortes.';options.preview(latest.presentation);render();return;}
         if(current.mode==='pencil'){if(current.points.length<2){options.preview(latest.presentation);render();return;}const value=sketchFromPoints(current,current.points);if(value.elements.length>80){status.textContent='A composição chegou ao limite atual de 80 elementos; o traço foi cancelado sem descartar conteúdo.';options.preview(latest.presentation);render();return;}setSelection([current.id]);commit(value,current.key,true);status.textContent='Esboço registrado como um gesto. Desfaça para removê-lo.';return;}
         const start=current.start,end=current.points.at(-1),annotations=[...(current.original.annotations||[])],color=inkColor.value;
         if(current.mode==='note'){const draft={id:inkId('annotation'),type:'note',x:start.x,y:start.y,width:18,height:8,color,text:'',...current.link};selectedAnnotationId=draft.id;annotationDraft=draft;renderAnnotations();openAnnotationEditor(draft,true);return;}
@@ -992,10 +1051,18 @@
       if (!drag || event.pointerId !== drag.pointerId) return;
       const current = drag; drag = null;
       if (surface.hasPointerCapture(event.pointerId)) surface.releasePointerCapture(event.pointerId);
+      if(current.mode==='point-insert'){
+        const latest=context(),intent=current.intent;
+        if(cancelled||latest.key!==current.key||!latest.editable){pendingInsert=null;setTool('select');preview(latest.presentation);render();return;}
+        pendingInsert=null;
+        const created=intent.nativeId?addNative(intent.nativeId,pointer(event,current.rect)):add(intent.type,intent.asset,pointer(event,current.rect));
+        if(!created){setTool('select');preview(latest.presentation);render();}
+        return;
+      }
       if(current.mode==='shape-insert'){
         const latest=context();if(cancelled||latest.key!==current.key||!latest.editable){preview(latest.presentation);render();return;}
-        const point=pointer(event),distance=Math.hypot((point.x-current.start.x)*current.rect.width/100,(point.y-current.start.y)*current.rect.height/100);
-        setSelection([current.elementId]);const value=distance>=3?drawnPrimitive(current,point):drawnPrimitive(current,current.start,true);
+        const point=pointer(event,current.rect),distance=Math.hypot((point.x-current.start.x)*current.rect.width/100,(point.y-current.start.y)*current.rect.height/100);
+        setSelection([current.elementId]);const value=distance>=shapeGestureThresholdPixels?drawnPrimitive(current,point):drawnPrimitive(current,current.start,true);
         if(commit(value,current.key,true))status.textContent='Primitiva inserida e pronta para edição.';else {setSelection([]);preview(latest.presentation);render();}
         return;
       }
@@ -1010,7 +1077,7 @@
     surface.addEventListener('pointerup',event => finish(event));
     surface.addEventListener('pointercancel',event => finish(event,true));
     surface.addEventListener('lostpointercapture',event => finish(event,true));
-    doc.addEventListener('keydown',event=>{if(event.key!=='Escape'||!(eraseDrag||annotationDrag||inkDrag||marquee||drag))return;event.preventDefault();event.stopPropagation();const active=eraseDrag||annotationDrag||inkDrag||marquee||drag;finish({pointerId:active.pointerId},true);},true);
+    doc.addEventListener('keydown',event=>{if(event.key!=='Escape')return;const active=eraseDrag||annotationDrag||inkDrag||marquee||drag||panDrag;if(active){event.preventDefault();event.stopPropagation();finish({pointerId:active.pointerId},true);return;}if(pendingInsert){event.preventDefault();event.stopPropagation();pendingInsert=null;setTool('select');status.textContent='Inserção cancelada; a composição não foi alterada.';}},true);
     surface.addEventListener('keydown',event => {
       if (parallaxPreview.checked) return;
       if(event.key==='Escape'&&(drag||marquee)){event.preventDefault();finish({pointerId:drag?.pointerId??marquee?.pointerId},true);return;}
@@ -1025,7 +1092,7 @@
     parallaxHover.addEventListener('change',() => render(false));
     parallaxReduced.addEventListener('change',() => render(false));
     panel.addEventListener('scene-art-needs-change',() => render(true));
-    return {render,requestRepresentationComparison(occurrence,representationId){return showRepresentationComparison(occurrence,null,representationId);},requestCollectiveRepresentationComparison(representationId){return showCollectiveRepresentationComparison(representationId);},selectElement(elementId){const state=context();if(!state.presentation.elements.some(item=>item.id===elementId))return false;selectedAnnotationId='';selectedGroup='';setSelection([elementId]);render();return true;},selectAnnotation(annotationId){const state=context();if(!state.presentation.annotations?.some(item=>item.id===annotationId))return false;selectedAnnotationId=annotationId;selectedGroup='';setSelection([]);render();annotationLayer.querySelector(`[data-annotation-id="${CSS.escape(annotationId)}"]`)?.scrollIntoView?.({block:'nearest',inline:'nearest'});return true;},stopParallaxPreview:() => setParallaxPreview(false)};
+    return {render,setTool,getTool:currentTool,hasActiveGesture:()=>Boolean(eraseDrag||annotationDrag||inkDrag||marquee||drag||panDrag),clearSelection(){selectedAnnotationId='';selectedGroup='';setSelection([]);render();return true;},requestRepresentationComparison(occurrence,representationId){return showRepresentationComparison(occurrence,null,representationId);},requestCollectiveRepresentationComparison(representationId){return showCollectiveRepresentationComparison(representationId);},selectElement(elementId){const state=context();if(!state.presentation.elements.some(item=>item.id===elementId))return false;selectedAnnotationId='';selectedGroup='';setSelection([elementId]);render();return true;},selectAnnotation(annotationId){const state=context();if(!state.presentation.annotations?.some(item=>item.id===annotationId))return false;selectedAnnotationId=annotationId;selectedGroup='';setSelection([]);render();annotationLayer.querySelector(`[data-annotation-id="${CSS.escape(annotationId)}"]`)?.scrollIntoView?.({block:'nearest',inline:'nearest'});return true;},stopParallaxPreview:() => setParallaxPreview(false)};
   };
   root.HeartspaceSceneComposer = {create};
 })(globalThis);
