@@ -208,7 +208,22 @@
     const properties=body.querySelector('[data-properties]');right.querySelector('[data-scope="element"]').append(properties);
     const status=body.querySelector('[role="status"]')||body.querySelector('.scene-composer-status');if(status)panel.append(status);
     panel.append(header,toolRail,left,toolbar,right,bottom);body.hidden=true;
-    view.classList.add('scene-hide-bottom');bottom.hidden=true;
+    const environmentPrefsKey='heartspace.docs.scene-environment.v1';let storedEnvironment={};
+    try{const value=JSON.parse(doc.defaultView.localStorage.getItem(environmentPrefsKey)||'{}');if(value&&value.version===1)storedEnvironment=value;}catch(_){/* Environment preferences are optional. */}
+    const validSize=(value,min,max,fallback)=>Number.isFinite(Number(value))?Math.max(min,Math.min(max,Number(value))):fallback;
+    const panelLimits={left:{min:180,max:380,initial:224},right:{min:220,max:420,initial:286},bottom:{min:96,max:280,initial:164}};
+    const sizes={left:validSize(storedEnvironment.sizes?.left,180,380,224),right:validSize(storedEnvironment.sizes?.right,220,420,286),bottom:validSize(storedEnvironment.sizes?.bottom,96,280,164)};
+    const preferredOpen={left:typeof storedEnvironment.visible?.left==='boolean'?storedEnvironment.visible.left:true,right:typeof storedEnvironment.visible?.right==='boolean'?storedEnvironment.visible.right:true,bottom:typeof storedEnvironment.visible?.bottom==='boolean'?storedEnvironment.visible.bottom:false};
+    const effectiveOpen={...preferredOpen},autoCollapsed=new Set();
+    const leftContextPreference=['documents','layers','resources'].includes(storedEnvironment.leftContext)?storedEnvironment.leftContext:'layers';
+    const savedScroll=storedEnvironment.scroll&&typeof storedEnvironment.scroll==='object'?storedEnvironment.scroll:{};
+    const scrollPreference={left:savedScroll.left&&typeof savedScroll.left==='object'?savedScroll.left:{},right:savedScroll.right&&typeof savedScroll.right==='object'?savedScroll.right:{},bottom:Number(savedScroll.bottom)||0};
+    const recency={left:Number(storedEnvironment.recency?.left)||1,right:Number(storedEnvironment.recency?.right)||2,bottom:Number(storedEnvironment.recency?.bottom)||0};
+    let interactionOrder=Math.max(recency.left,recency.right,recency.bottom,2),preferenceSaveTimer=0;
+    const saveEnvironmentPreferences=(immediate=false)=>{if(preferenceSaveTimer)doc.defaultView.clearTimeout(preferenceSaveTimer);const save=()=>{preferenceSaveTimer=0;try{doc.defaultView.localStorage.setItem(environmentPrefsKey,JSON.stringify({version:1,sizes,visible:preferredOpen,leftContext:currentLeft,scroll:scrollPreference,recency}));}catch(_){/* Environment preferences are optional. */}};if(immediate)save();else preferenceSaveTimer=doc.defaultView.setTimeout(save,120);};
+    const touchPanel=side=>{recency[side]=++interactionOrder;saveEnvironmentPreferences();};
+    const panelToggles={left:header.querySelector('[data-toggle="left"]'),right:header.querySelector('[data-toggle="right"]'),bottom:header.querySelector('[data-toggle="bottom"]')};
+    const panelElements={left,right,bottom},panelNames={left:'Navegação',right:'Inspetor',bottom:'Momentos'};let panelResizers={};
     const zoomOut=toolRail.querySelector('[data-stage-zoom-out]'),zoomIn=toolRail.querySelector('[data-stage-zoom-in]'),zoomFit=toolRail.querySelector('[data-stage-zoom-fit]'),zoomValue=toolRail.querySelector('[data-stage-zoom-value]'),zoomHelp=toolRail.querySelector('[data-stage-zoom-help]');
     let zoomMode='fit',manualScale=null,zoomFrame=0;
     const frameSize=()=>({width:parseFloat(surface.style.getPropertyValue('--frame-width'))||surface.offsetWidth||1280,height:parseFloat(surface.style.getPropertyValue('--frame-height'))||surface.offsetHeight||720});
@@ -230,9 +245,10 @@
     const undo=moments.querySelector('[data-scene-history]');if(undo)toolbar.prepend(undo.parentElement);
     const sidebar=doc.querySelector('#sidebar'),home=doc.createComment('Docs sidebar home');sidebar.before(home);
     const sequenceLabel=doc.querySelector('.sequence-context'),sequenceHome=doc.createComment('Sequence context home');sequenceLabel.before(sequenceHome);
-    let lastMoment='',selected='',currentLeft='layers',explicitScope=false;
+    let lastMoment='',selected='',currentLeft=leftContextPreference,explicitScope=false,inspectorScrollScope=scope.value;
     const toggleScope=()=>{
       const value=scope.value;
+      if(value!==inspectorScrollScope){scrollPreference.right[inspectorScrollScope]=right.scrollTop;inspectorScrollScope=value;right.scrollTop=Number(scrollPreference.right[value])||0;}
       right.querySelectorAll('[data-scope]').forEach(n=>n.hidden=n.dataset.scope!==(value==='scene'||value==='moment'?'composition':value));
       right.querySelector('[data-empty-selection]').hidden=selectionCount===1;
       right.querySelector('[data-scope-help]').textContent=value==='experience'?'Formato geral da experiência. Não altera o tema de autoria.':value==='element'?selectionCount>1?'Transformações coletivas dos elementos selecionados; propriedades individuais aparecem para um único elemento.':selected?'Propriedades do elemento selecionado.':'Nenhum elemento selecionado.':value==='moment'?'Composição no momento ativo. Regras de herança existentes.':'Composição inicial da sequência.';
@@ -248,34 +264,96 @@
     };
     let authoringContextKey='';
     panel.addEventListener('scene-authoring-context-change',event=>{const key=String(event.detail?.key||'');if(key!==authoringContextKey){authoringContextKey=key;selectedNeedKey='';needEditor.replaceChildren();needEditor.hidden=true;needStatus.textContent='';}sync();});
-    const setLeft=value=>{currentLeft=value;left.querySelectorAll('[data-left]').forEach(b=>{b.setAttribute('aria-selected',String(b.dataset.left===value));b.tabIndex=b.dataset.left===value?0:-1;});left.querySelectorAll('[data-left-page]').forEach(p=>p.hidden=p.dataset.leftPage!==value);};
+    const narrow=doc.defaultView.matchMedia('(max-width:740px)');
+    const setLeft=value=>{if(currentLeft&&value!==currentLeft)scrollPreference.left[currentLeft]=left.scrollTop;currentLeft=value;left.querySelectorAll('[data-left]').forEach(b=>{b.setAttribute('aria-selected',String(b.dataset.left===value));b.tabIndex=b.dataset.left===value?0:-1;});left.querySelectorAll('[data-left-page]').forEach(p=>p.hidden=p.dataset.leftPage!==value);left.scrollTop=Number(scrollPreference.left[value])||0;saveEnvironmentPreferences();};
+    left.addEventListener('scroll',()=>{scrollPreference.left[currentLeft]=left.scrollTop;saveEnvironmentPreferences();},{passive:true});
+    right.addEventListener('scroll',()=>{scrollPreference.right[inspectorScrollScope]=right.scrollTop;saveEnvironmentPreferences();},{passive:true});
+    bottom.addEventListener('scroll',()=>{scrollPreference.bottom=bottom.scrollTop;saveEnvironmentPreferences();},{passive:true});
     left.querySelectorAll('[data-left]').forEach((b,i,buttons)=>{
       const page=left.querySelector(`[data-left-page="${b.dataset.left}"]`);b.id='scene-left-'+b.dataset.left;page.id=b.id+'-page';page.setAttribute('role','tabpanel');page.setAttribute('aria-labelledby',b.id);b.setAttribute('aria-controls',page.id);
       b.addEventListener('click',()=>setLeft(b.dataset.left));
       b.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?2:(i+(event.key==='ArrowRight'?1:2))%3;buttons[next].focus();setLeft(buttons[next].dataset.left);});
     });
-    header.querySelectorAll('[data-toggle]').forEach(b=>b.setAttribute('aria-label','Alternar painel de '+({left:'navegação',right:'propriedades',bottom:'momentos'}[b.dataset.toggle])));
-    header.querySelectorAll('[data-toggle]').forEach(b=>b.addEventListener('click',()=>{const collapsed=b.getAttribute('aria-expanded')==='true';b.setAttribute('aria-expanded',String(!collapsed));view.classList.toggle('scene-hide-'+b.dataset.toggle,collapsed);const target={left,right,bottom}[b.dataset.toggle];target.hidden=collapsed;}));
+    const availableWidth=()=>view.clientWidth||doc.defaultView.innerWidth||0,availableHeight=()=>view.clientHeight||doc.defaultView.innerHeight||0;
+    const openWidthNeed=open=>58+180+(open.left?180:0)+(open.right?220:0)+28;
+    const openHeightNeed=open=>{
+      const headerHeight=header.getBoundingClientRect().height||42;
+      if(narrow.matches){let height=headerHeight+48+42+280+48;for(const side of ['left','right'])height+=open[side]?Math.min(sizes[side],240):16;height+=open.bottom?Math.min(sizes.bottom,240):16;return height;}
+      return headerHeight+42+160+(open.bottom?110:14);
+    };
+    const fitsPanels=(open,margin=0)=>{
+      if(availableWidth()<openWidthNeed(open)+margin)return false;
+      return availableHeight()>=openHeightNeed(open)+margin;
+    };
+    const applyPanelVisibility=()=>{
+      for(const side of ['left','right','bottom']){
+        const open=Boolean(effectiveOpen[side]),toggle=panelToggles[side],resizer=panelResizers[side];panelElements[side].hidden=!open;view.classList.toggle('scene-hide-'+side,!open);
+        toggle.setAttribute('aria-controls',panelElements[side].id);
+        toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',`${open?'Recolher':'Abrir'} painel ${panelNames[side]}`);toggle.title=`${open?'Recolher':'Abrir'} painel ${panelNames[side]}`;
+        if(resizer){resizer.setAttribute('aria-expanded',String(open));resizer.setAttribute('aria-label',`Painel ${panelNames[side]} ${open?'aberto':'recolhido'}, ${Math.round(displayedSizes?.[side]||sizes[side])} pixels. Ative para ${open?'recolher':'abrir'}; use as setas para redimensionar.`);}
+      }
+    };
+    const adaptPanels=(forcedOpen=null)=>{
+      const next={...preferredOpen};for(const side of autoCollapsed)next[side]=false;
+      const restoreOrder=['left','right','bottom'].filter(side=>autoCollapsed.has(side)&&preferredOpen[side]).sort((a,b)=>recency[b]-recency[a]);
+      for(const side of restoreOrder){const candidate={...next,[side]:true};if(fitsPanels(candidate,48))next[side]=true;}
+      if(forcedOpen&&preferredOpen[forcedOpen])next[forcedOpen]=true;
+      const protectedPanel=forcedOpen&&preferredOpen[forcedOpen]?forcedOpen:['left','right','bottom'].filter(side=>next[side]&&!autoCollapsed.has(side)).sort((a,b)=>recency[b]-recency[a])[0]||null;
+      let safety=0;
+      while(!fitsPanels(next)&&safety++<3){
+        const widthShort=availableWidth()<openWidthNeed(next),heightShort=availableHeight()<openHeightNeed(next);
+        let candidates=['left','right','bottom'].filter(side=>next[side]&&side!==protectedPanel);
+        if(widthShort)candidates=candidates.filter(side=>side==='left'||side==='right');
+        else if(heightShort&&!narrow.matches)candidates=candidates.filter(side=>side==='bottom');
+        else candidates=['left','right','bottom'].filter(side=>next[side]&&side!==protectedPanel);
+        if(!candidates.length)break;
+        const side=candidates.sort((a,b)=>recency[a]-recency[b])[0];next[side]=false;
+      }
+      for(const side of ['left','right','bottom']){effectiveOpen[side]=next[side];if(preferredOpen[side]&&!next[side])autoCollapsed.add(side);else autoCollapsed.delete(side);}
+      applyPanelVisibility();
+    };
+    let displayedSizes={...sizes};
+    const renderPanelSizes=()=>{
+      const rail=parseFloat(doc.defaultView.getComputedStyle(view).getPropertyValue('--scene-tool-rail'))||58;
+      let leftSize=sizes.left,rightSize=sizes.right;
+      if(!narrow.matches){
+        const gutters=28,free=Math.max((effectiveOpen.left?180:0)+(effectiveOpen.right?220:0),availableWidth()-rail-180-gutters);
+        const wanted=(effectiveOpen.left?leftSize:0)+(effectiveOpen.right?rightSize:0);
+        if(wanted>free&&effectiveOpen.left&&effectiveOpen.right){const excess=wanted-free,leftExtra=leftSize-180,rightExtra=rightSize-220,extra=leftExtra+rightExtra;leftSize-=excess*(extra?leftExtra/extra:.5);rightSize-=excess*(extra?rightExtra/extra:.5);}
+        else if(wanted>free&&effectiveOpen.left)leftSize=Math.max(180,free);
+        else if(wanted>free&&effectiveOpen.right)rightSize=Math.max(220,free);
+      } else {leftSize=Math.min(leftSize,240);rightSize=Math.min(rightSize,240);}
+      const bottomSize=narrow.matches?Math.min(sizes.bottom,240):Math.min(sizes.bottom,Math.max(96,availableHeight()-(header.getBoundingClientRect().height||42)-42-160-14));
+      displayedSizes={left:leftSize,right:rightSize,bottom:bottomSize};
+      view.style.setProperty('--scene-left',`${leftSize}px`);view.style.setProperty('--scene-right',`${rightSize}px`);view.style.setProperty('--scene-bottom',`${bottomSize}px`);
+      for(const side of ['left','right','bottom']){const bar=panelResizers[side];if(!bar)continue;bar.dataset.panelSize=String(Math.round(displayedSizes[side]));const open=Boolean(effectiveOpen[side]);bar.setAttribute('aria-label',`Painel ${panelNames[side]} ${open?'aberto':'recolhido'}, ${Math.round(displayedSizes[side])} pixels. Ative para ${open?'recolher':'abrir'}; use as setas para redimensionar.`);}
+    };
+    const resizePanel=(side,value,{persist=true,keepOpen=false}={})=>{const bounds=panelLimits[side];sizes[side]=Math.max(bounds.min,Math.min(bounds.max,Number(value)||bounds.initial));renderPanelSizes();adaptPanels(keepOpen?side:null);renderPanelSizes();if(persist)saveEnvironmentPreferences();};
+    const setPanelOpen=(side,open,{user=true}={})=>{if(user){preferredOpen[side]=open;touchPanel(side);autoCollapsed.delete(side);saveEnvironmentPreferences(true);}effectiveOpen[side]=open;adaptPanels(open?side:null);renderPanelSizes();};
+    for(const side of ['left','right','bottom']){panelToggles[side].addEventListener('click',()=>setPanelOpen(side,!effectiveOpen[side]));panelElements[side].addEventListener('pointerdown',()=>touchPanel(side),{passive:true});panelElements[side].addEventListener('focusin',()=>touchPanel(side));}
     const momentSelect=moments.querySelector('#scene-moment-select');
     const sequenceSelect=doc.querySelector('#narrative-sequence-select');sequenceSelect?.addEventListener('change',sync);
     const updateMoment=()=>{if(momentSelect.value)lastMoment=momentSelect.value;if(!explicitScope||scope.value!=='experience'){scope.value=selected?'element':momentSelect.value?'moment':'scene';explicitScope=false;}toggleScope();};
     momentSelect.addEventListener('change',updateMoment);
-    scope.addEventListener('change',()=>{explicitScope=true;if(scope.value==='scene'&&momentSelect.value){momentSelect.value='';momentSelect.dispatchEvent(new Event('change',{bubbles:true}));}else if(scope.value==='moment'&&!momentSelect.value){momentSelect.value=lastMoment||[...momentSelect.options].find(o=>o.value)?.value||'';momentSelect.dispatchEvent(new Event('change',{bubbles:true}));}toggleScope();});
+    scope.addEventListener('change',()=>{scrollPreference.right[inspectorScrollScope]=right.scrollTop;explicitScope=true;if(scope.value==='scene'&&momentSelect.value){momentSelect.value='';momentSelect.dispatchEvent(new Event('change',{bubbles:true}));}else if(scope.value==='moment'&&!momentSelect.value){momentSelect.value=lastMoment||[...momentSelect.options].find(o=>o.value)?.value||'';momentSelect.dispatchEvent(new Event('change',{bubbles:true}));}toggleScope();inspectorScrollScope=scope.value;right.scrollTop=Number(scrollPreference.right[inspectorScrollScope])||0;saveEnvironmentPreferences();});
     panel.addEventListener('scene-selection-change',event=>{selected=event.detail.name||'';selectionCount=Number(event.detail.count)||0;const hint=right.querySelector('[data-empty-selection]');hint.textContent=selectionCount>1?`${selectionCount} elementos selecionados. As propriedades individuais ficam disponíveis ao selecionar apenas um elemento.`:'Selecione um elemento no palco ou em Camadas.';if(!explicitScope||scope.value!=='experience')scope.value=selectionCount?'element':momentSelect.value?'moment':'scene';toggleScope();});
-    // Resizers are local UI state, with pointer cancellation and keyboard alternatives.
-    const narrow=doc.defaultView.matchMedia('(max-width:740px)');
-    for(const [side,target,orientation,min,max,initial] of [['left',left,'vertical',180,380,224],['right',right,'vertical',220,420,286],['bottom',bottom,'horizontal',96,280,164]]){
-      const bar=node('div','scene-panel-resizer scene-resizer-'+side);bar.tabIndex=0;bar.setAttribute('role','separator');bar.setAttribute('aria-label','Redimensionar '+({left:'navegação',right:'inspetor',bottom:'momentos'}[side]));const axis=()=>narrow.matches?'horizontal':orientation;bar.setAttribute('aria-orientation',axis());narrow.addEventListener('change',()=>bar.setAttribute('aria-orientation',axis()));bar.setAttribute('aria-valuemin',min);bar.setAttribute('aria-valuemax',max);panel.append(bar);
-      let size=initial,gesture=null;
-      const apply=value=>{const other=side==='left'?right:left,railWidth=parseFloat(doc.defaultView.getComputedStyle(view).getPropertyValue('--scene-tool-rail'))||58;const limit=side!=='bottom'&&!narrow.matches&&view.clientWidth>0?Math.max(min,Math.min(max,view.clientWidth-railWidth-(other.hidden?0:other.getBoundingClientRect().width)-192)):max;size=Math.max(min,Math.min(limit,value));view.style.setProperty('--scene-'+side,size+'px');bar.setAttribute('aria-valuemax',limit);bar.setAttribute('aria-valuenow',size);};apply(initial);
-      doc.defaultView.addEventListener('resize',()=>apply(size));
-      bar.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;e.preventDefault();apply(e.key==='Home'?min:e.key==='End'?max:size+(['ArrowLeft','ArrowUp'].includes(e.key)?-16:16));});
-      bar.addEventListener('pointerdown',e=>{if(e.button!==0)return;gesture={start:axis()==='vertical'?e.clientX:e.clientY,size};bar.setPointerCapture(e.pointerId);e.preventDefault();});
-      bar.addEventListener('pointermove',e=>{if(gesture)apply(gesture.size+((axis()==='vertical'?e.clientX:e.clientY)-gesture.start)*(narrow.matches||side==='left'?1:-1));});
-      bar.addEventListener('pointerup',()=>{gesture=null;});bar.addEventListener('pointercancel',()=>{if(gesture)apply(gesture.size);gesture=null;});bar.addEventListener('lostpointercapture',()=>{gesture=null;});
+    // Panel markers combine direct toggling with pointer and keyboard resizing.
+    for(const side of ['left','right','bottom']){
+      const bounds=panelLimits[side],bar=node('button','scene-panel-resizer scene-resizer-'+side);bar.type='button';bar.dataset.panelMarker=side;bar.setAttribute('aria-controls',side==='left'?'scene-left-panel':side==='right'?'scene-inspector-panel':'scene-moments-panel');bar.setAttribute('aria-expanded',String(effectiveOpen[side]));bar.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight ArrowUp ArrowDown Home End');panelElements[side].id=side==='left'?'scene-left-panel':side==='right'?'scene-inspector-panel':'scene-moments-panel';panelResizers[side]=bar;panel.append(bar);
+      let gesture=null,suppressClick=false;
+      const pointerAxis=()=>narrow.matches?'y':side==='bottom'?'y':'x';
+      bar.addEventListener('keydown',event=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key))return;event.preventDefault();let value=sizes[side];if(event.key==='Home')value=bounds.min;else if(event.key==='End')value=bounds.max;else{const positive=side==='left'?['ArrowRight','ArrowDown'].includes(event.key):side==='right'?['ArrowLeft','ArrowDown'].includes(event.key):['ArrowUp','ArrowLeft'].includes(event.key);value+=positive?16:-16;}touchPanel(side);resizePanel(side,value,{keepOpen:true});});
+      bar.addEventListener('click',event=>{if(suppressClick){event.preventDefault();suppressClick=false;return;}setPanelOpen(side,!effectiveOpen[side]);});
+      bar.addEventListener('pointerdown',event=>{if(event.button!==0)return;touchPanel(side);gesture={start:pointerAxis()==='x'?event.clientX:event.clientY,size:displayedSizes[side],dragged:false};try{bar.setPointerCapture(event.pointerId);}catch(_){};});
+      bar.addEventListener('pointermove',event=>{if(!gesture)return;const coordinate=pointerAxis()==='x'?event.clientX:event.clientY,delta=coordinate-gesture.start;if(!gesture.dragged&&Math.abs(delta)<5)return;gesture.dragged=true;const positive=pointerAxis()==='x'?(side==='left'?1:-1):(side==='bottom'?-1:1);resizePanel(side,gesture.size+delta*positive,{persist:false,keepOpen:true});});
+      bar.addEventListener('pointerup',()=>{if(!gesture)return;const wasDrag=gesture.dragged;gesture=null;if(wasDrag){saveEnvironmentPreferences(true);suppressClick=true;doc.defaultView.setTimeout(()=>{suppressClick=false;},0);}});
+      bar.addEventListener('pointercancel',()=>{if(gesture?.dragged)resizePanel(side,gesture.size,{persist:false,keepOpen:true});gesture=null;});bar.addEventListener('lostpointercapture',()=>{if(gesture?.dragged)resizePanel(side,gesture.size,{persist:false,keepOpen:true});gesture=null;});
     }
+    adaptPanels();renderPanelSizes();
+    if(doc.defaultView.ResizeObserver){const workspaceObserver=new doc.defaultView.ResizeObserver(()=>{adaptPanels();renderPanelSizes();updateZoom();});workspaceObserver.observe(view);}
+    doc.defaultView.addEventListener('resize',()=>{adaptPanels();renderPanelSizes();updateZoom();},{passive:true});
     new MutationObserver(sync).observe(doc.body,{attributes:true,attributeFilter:['data-work-area']});
     new MutationObserver(()=>{if(!momentSelect.value&&!selected&&scope.value==='moment')scope.value='scene';sync();}).observe(doc.querySelector('#narrative-sequence-select'),{childList:true});
-    scope.value=momentSelect.value?'moment':'scene';setLeft(currentLeft);sync();
+    scope.value=momentSelect.value?'moment':'scene';inspectorScrollScope=scope.value;right.scrollTop=Number(scrollPreference.right[inspectorScrollScope])||0;bottom.scrollTop=scrollPreference.bottom;setLeft(currentLeft);sync();
   }};
 })(globalThis);
