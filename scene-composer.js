@@ -30,6 +30,7 @@
     .scene-element-tools [data-handle=anchor]{left:var(--element-anchor-x);top:var(--element-anchor-y);width:var(--scene-handle-size,14px);height:var(--scene-handle-size,14px);background:#c69a41;cursor:crosshair}
     .scene-element-tools [data-endpoint]{width:14px;height:14px;background:#ffbf47;border-radius:2px;cursor:crosshair}
     .scene-editing .scene-element-content{pointer-events:none}
+    .scene-editing .scene-element-content.scene-direct-text-editing{pointer-events:auto!important;outline:2px solid #d6ad76;outline-offset:2px;cursor:text;user-select:text;-webkit-user-select:text}
     .scene-editing .scene-element:focus-visible{outline:3px solid #e6bd6e}
     .scene-editing .scene-multi-selected{outline:2px solid #40a9ff;outline-offset:2px}
     .scene-multi-tools{position:absolute;box-sizing:border-box;border:1px dashed #57b6ff;pointer-events:none;z-index:120;min-width:2px;min-height:2px}
@@ -74,6 +75,7 @@
     };
     const style = doc.createElement('style'); style.textContent = styles; doc.head.append(style);
     const panel = doc.createElement('section'); panel.className = 'scene-composer';
+    const stageFocusTarget=surface.closest('.scene-viewport')||surface;
     panel.innerHTML = `<summary>Elementos da cena</summary><div class="scene-composer-body">
       <label class="scene-check"><input data-field="dialogue_visible" type="checkbox" checked>Mostrar caixa de diálogo</label>
       <details><summary>Parallax da cena</summary><div class="scene-composer-body">
@@ -176,12 +178,12 @@
     };
     parallaxPreview.addEventListener('change',() => setParallaxPreview(parallaxPreview.checked));
     doc.addEventListener('visibilitychange',() => { if (doc.hidden) setParallaxPreview(false); });
-    let key = '', selected = '', selectedIds = new Set(), selectedGroup = '', collapsedGroups = new Set(), uploadIntent = null, drag = null, marquee = null, shapeDrawType = '', inkMode = '', panMode = false, panDrag = null, pendingInsert = null, selectedAnnotationId = '', editingAnnotationId = '', annotationDraft = null, annotationDrag = null, eraseDrag = null, annotationEditorCommit = false;
+    let key = '', selected = '', selectedIds = new Set(), selectedGroup = '', collapsedGroups = new Set(), uploadIntent = null, drag = null, marquee = null, shapeDrawType = '', inkMode = '', panMode = false, panDrag = null, pendingInsert = null, selectedAnnotationId = '', editingAnnotationId = '', annotationDraft = null, annotationDrag = null, eraseDrag = null, annotationEditorCommit = false, annotationEditGeneration = 0, directTextEditor = null, directTextLastClick = {id:'',at:0};
     const annotationLayer=doc.createElementNS('http://www.w3.org/2000/svg','svg');annotationLayer.classList.add('scene-annotation-layer');annotationLayer.setAttribute('viewBox','0 0 100 100');annotationLayer.setAttribute('preserveAspectRatio','none');annotationLayer.setAttribute('aria-label','Anotações exclusivas de autoria');surface.append(annotationLayer);
     const annotationNotesLayer=doc.createElement('div');annotationNotesLayer.className='scene-annotation-notes';annotationNotesLayer.setAttribute('aria-label','Anotações textuais de autoria');surface.append(annotationNotesLayer);
     const annotationEditor=doc.createElement('textarea');annotationEditor.className='scene-annotation-editor';annotationEditor.setAttribute('aria-label','Texto da anotação no palco');annotationEditor.hidden=true;surface.append(annotationEditor);
     const inkColor=panel.querySelector('[data-ink-color]'),inkWidth=panel.querySelector('[data-ink-width]');
-    const setInkMode=mode=>{if(annotationEditor&&!annotationEditor.hidden)finishAnnotationEdit(false);inkMode=mode;surface.classList.toggle('scene-ink-active',Boolean(mode));surface.classList.toggle('scene-transform-indicators-hidden',Boolean(panMode||shapeDrawType||mode));panel.querySelectorAll('[data-ink-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.inkMode===mode)));panel.querySelector('[data-ink-help]').textContent=({pencil:'Modo Esboçar ativo: arraste no palco para desenhar. Um gesto confirmado é uma operação reversível.',eraser:'Borracha ativa: arraste sobre os traços para removê-los inteiros. A prévia destaca o que será apagado; um gesto gera uma operação.',arrow:'Modo Anotar ativo: arraste para adicionar uma seta autoral; sobre um elemento, a anotação acompanhará sua posição.',note:'Modo Anotar ativo: clique no palco para escrever diretamente uma nota privada; sobre um elemento, ela ficará vinculada.',mark:'Modo Anotar ativo: arraste no palco para marcar uma área privada. Gestos curtos são cancelados.'})[mode]||'Modo Selecionar ativo.';};
+    const setInkMode=mode=>{if(annotationEditor&&!annotationEditor.hidden)finishAnnotationEdit(false);inkMode=mode;surface.classList.toggle('scene-ink-active',Boolean(mode));surface.classList.toggle('scene-transform-indicators-hidden',Boolean(panMode||shapeDrawType||mode||pendingInsert));panel.querySelectorAll('[data-ink-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.inkMode===mode)));panel.querySelector('[data-ink-help]').textContent=({pencil:'Modo Esboçar ativo: arraste no palco para desenhar. Um gesto confirmado é uma operação reversível.',eraser:'Borracha ativa: arraste sobre os traços para removê-los inteiros. A prévia destaca o que será apagado; um gesto gera uma operação.',arrow:'Modo Anotar ativo: arraste para adicionar uma seta autoral; sobre um elemento, a anotação acompanhará sua posição.',note:'Modo Anotar ativo: clique no palco para escrever diretamente uma nota privada; sobre um elemento, ela ficará vinculada.',mark:'Modo Anotar ativo: arraste no palco para marcar uma área privada. Gestos curtos são cancelados.'})[mode]||'Modo Selecionar ativo.';};
     const toolModes=new Set(['pencil','eraser','note','mark','annotation-arrow']);
     const shapeTools=new Set(['rectangle','ellipse','line','arrow','hotspot']);
     const currentTool=()=>panMode?'pan':pendingInsert?.toolId||(inkMode==='arrow'?'annotation-arrow':inkMode||shapeDrawType||'select');
@@ -574,7 +576,8 @@
       panel.querySelector('[data-action=replace]').hidden = active?.type !== 'image';
       panel.querySelector('[data-action=replace-native]').hidden = active?.type !== 'native';
       authoredControls.forEach(control => { if (control) control.disabled = !state.editable||activeLocked; });
-      ['up','down','duplicate','remove'].forEach(action => { panel.querySelector(`[data-action=${action}]`).disabled = !state.editable || !active || activeLocked || (action === 'up' && value.elements.at(-1)?.id === selected) || (action === 'down' && value.elements[0]?.id === selected); });
+      ['up','down','duplicate'].forEach(action => { panel.querySelector(`[data-action=${action}]`).disabled = !state.editable || !active || activeLocked || (action === 'up' && value.elements.at(-1)?.id === selected) || (action === 'down' && value.elements[0]?.id === selected); });
+      const removeButton=panel.querySelector('[data-action=remove]');removeButton.disabled=!state.editable||!selectedIds.size||[...selectedIds].every(id=>{const item=(state.base||state.presentation).elements.find(candidate=>candidate.id===id);return !item||authoringFlags(state.base||state.presentation,item).locked;});
       renderMotionEditor(populate);
       renderInteractions();
       const reduced = parallaxReduced.matches || state.displayProfile === 'eink', hover = parallaxHover.matches;
@@ -601,6 +604,32 @@
       render(populate);
       panel.dispatchEvent(new win.CustomEvent('scene-composition-change',{bubbles:true,detail:{key:expectedKey}}));
       return true;
+    };
+    const removeSelectedElements=()=>{
+      const state=context(),ids=[...selectedIds];if(!state.editable||!ids.length)return false;
+      const base=state.base||state.presentation,lockedIds=ids.filter(id=>{const item=(base.elements||[]).find(candidate=>candidate.id===id);return item&&authoringFlags(base,item).locked;}),removeIds=new Set(ids.filter(id=>!lockedIds.includes(id)));
+      if(!removeIds.size){status.textContent='Os elementos selecionados estão bloqueados e foram preservados.';return false;}
+      const value=media.presentation(state.presentation);value.elements=value.elements.filter(item=>!removeIds.has(item.id));setSelection(lockedIds);
+      if(!commit(value,state.key,true))return false;status.textContent=`${removeIds.size} elemento${removeIds.size===1?'':'s'} removido${removeIds.size===1?'':'s'}. Desfaça para restaurar.`;return true;
+    };
+    const finishDirectTextEdit=(cancel=false)=>{
+      const session=directTextEditor;if(!session)return false;directTextEditor=null;
+      const {node,original,key:idKey,elementId}=session;node.removeAttribute('contenteditable');node.removeAttribute('role');node.removeAttribute('aria-label');node.removeAttribute('aria-multiline');node.classList.remove('scene-direct-text-editing');node.style.pointerEvents='';
+      if(cancel)node.textContent=original;
+      const next=cancel?original:String(node.innerText??node.textContent??'').replace(/\n$/,'').slice(0,10000);
+      if(cancel||next===original){render();return true;}
+      const state=context();if(state.key!==idKey||!state.editable){render();return true;}
+      const value=media.presentation(state.presentation),item=value.elements.find(candidate=>candidate.id===elementId);if(!item||item.type!=='text'){render();return true;}item.text=next;
+      if(commit(value,idKey,true))status.textContent='Texto atualizado no palco. Desfaça para restaurar.';
+      return true;
+    };
+    const beginDirectTextEdit=(event,node,item)=>{
+      if(directTextEditor||currentTool()!=='select'||item?.type!=='text'||!context().editable||authoringFlags(context().base||context().presentation,item).locked)return false;
+      const content=node.querySelector('.scene-element-content');if(!content||content.namespaceURI==='http://www.w3.org/2000/svg')return false;
+      const original=String(item.text||''),session={node:content,original,key:context().key,elementId:item.id};directTextEditor=session;
+      content.contentEditable='true';content.setAttribute('role','textbox');content.setAttribute('aria-label',`Editar texto: ${item.name||'Texto'}`);content.setAttribute('aria-multiline','true');content.classList.add('scene-direct-text-editing');content.style.pointerEvents='auto';content.focus({preventScroll:true});
+      const selection=doc.getSelection?.(),range=doc.createRange?.();if(selection&&range){range.selectNodeContents(content);range.collapse(false);selection.removeAllRanges();selection.addRange(range);}
+      content.addEventListener('blur',()=>win.setTimeout(()=>{if(directTextEditor===session)finishDirectTextEdit(false);},0),{once:true});event.preventDefault();event.stopPropagation();return true;
     };
     const commitStructure = (value,state=context(),message='') => {
       value.groups=Array.isArray(value.groups)?value.groups:[];
@@ -727,11 +756,12 @@
     };
     const applyMultiAction = action => {
       if(selectedIds.size<2||parallaxPreview.checked)return;
-      const state=context(),ids=[...selectedIds],bounds=boundsFor(ids),rect=surface.getBoundingClientRect();
-      if(subtreeLocked(state.base||state.presentation,ids)){status.textContent='A transformação foi cancelada: a seleção inclui elementos bloqueados. Desbloqueie-os pela árvore de Camadas.';return;}
-      if(!bounds)return;
+      const state=context(),ids=[...selectedIds],base=state.base||state.presentation,locked=ids.filter(elementId=>{const item=(base.elements||[]).find(element=>element.id===elementId);return item&&authoringFlags(base,item).locked;}),movableIds=ids.filter(elementId=>!locked.includes(elementId)),isMove=['left','right','up','down'].includes(action),affectedIds=isMove?movableIds:ids,bounds=isMove?null:boundsFor(affectedIds),rect=surface.getBoundingClientRect();
+      if(isMove&&!movableIds.length){status.textContent='Os elementos selecionados estão bloqueados e foram preservados.';return;}
+      if(!isMove&&locked.length){status.textContent='A transformação foi cancelada: a seleção inclui elementos bloqueados. Desbloqueie-os pela árvore de Camadas.';return;}
+      if(!isMove&&!bounds)return;
       let value;
-      if(['left','right','up','down'].includes(action)){const step=1;value=moveSelection(state.presentation,ids,action==='left'?-step:action==='right'?step:0,action==='up'?-step:action==='down'?step:0);}
+      if(isMove){const step=1;value=moveSelection(state.presentation,affectedIds,action==='left'?-step:action==='right'?step:0,action==='up'?-step:action==='down'?step:0);}
       else if(action==='rotate-left'||action==='rotate-right')value=rotateSelection(state.presentation,ids,action==='rotate-left'?-15:15,bounds,rect);
       else if(action==='scale-down'||action==='scale-up')value=scaleSelection(state.presentation,ids,action==='scale-down'?.9:1.1,bounds,rect);
       if(value)commit(value,state.key,true);
@@ -882,8 +912,8 @@
       if(['character','text','button'].includes(action)){armInsertion(action,action);return;}
       if(action==='hotspot'){setTool('hotspot');return;}
       if (['rectangle','ellipse','line','arrow'].includes(action)) { setTool(action); return; }
+      if(action==='remove'){removeSelectedElements();return;}
       if (index < 0) return;
-      if (action === 'remove') { value.elements.splice(index,1); setSelection([]); }
       if (action === 'duplicate') {
         if (value.elements.length >= 80) { status.textContent = 'A cena já possui 80 elementos.'; return; }
         const copy = {...value.elements[index],id:id(),name:value.elements[index].name + ' · cópia',x:value.elements[index].x + 2,y:value.elements[index].y + 2};
@@ -950,13 +980,13 @@
     const writeAnnotation=(state,annotations,visible)=>{const value=media.presentation(state.base||state.presentation);value.scene_ink_version=1;value.annotations=annotations;if(visible!==undefined)value.annotations_visible=visible;if(options.writeStructure?.(state.key,value)){selectedAnnotationId=annotations.some(item=>item.id===selectedAnnotationId)?selectedAnnotationId:'';render();return true;}return false;};
     const updateAnnotationEditorPosition=(annotation,presentation)=>{const point=annotationPoint(annotation,presentation),width=Math.max(14,Math.min(100,Number(annotation.width)||18)),height=Math.max(7,Math.min(100,Number(annotation.height)||8));annotationEditor.style.left=`${Math.max(0,Math.min(100-width,point.x))}%`;annotationEditor.style.top=`${Math.max(0,Math.min(100-height,point.y))}%`;annotationEditor.style.width=`${width}%`;annotationEditor.style.height=`${height}%`;annotationEditor.style.minWidth=`${width}%`;annotationEditor.style.minHeight=`${height}%`;};
     const fitAnnotationEditor=()=>{const layoutWidth=Math.max(1,surface.clientWidth),layoutHeight=Math.max(1,surface.clientHeight),widthPercent=Math.min(100,Number.parseFloat(annotationEditor.style.width)||18),minimumHeightPercent=Math.min(100,Number.parseFloat(annotationEditor.style.minHeight)||7);annotationEditor.style.height='auto';const height=Math.max(layoutHeight*minimumHeightPercent/100,annotationEditor.scrollHeight+2);annotationEditor.style.height=`${height}px`;const heightPercent=Math.min(100,height/layoutHeight*100),left=Number.parseFloat(annotationEditor.style.left)||0,top=Number.parseFloat(annotationEditor.style.top)||0;annotationEditor.style.left=`${Math.max(0,Math.min(100-widthPercent,left))}%`;annotationEditor.style.top=`${Math.max(0,Math.min(100-heightPercent,top))}%`;};
-    const closeAnnotationEditor=()=>{annotationEditor.hidden=true;annotationEditor.value='';annotationEditor.style.minWidth='';annotationEditor.style.minHeight='';editingAnnotationId='';annotationDraft=null;};
-    const openAnnotationEditor=(annotation,isNew=false)=>{if(!annotation||annotation.type!=='note')return;editingAnnotationId=annotation.id;annotationDraft=isNew?{...annotation}:null;selectedAnnotationId=annotation.id;renderAnnotations();updateAnnotationEditorPosition(annotation,context().presentation);annotationEditor.value=annotation.text||'';annotationEditor.style.color=annotation.color;annotationEditor.hidden=false;fitAnnotationEditor();annotationEditor.focus({preventScroll:true});annotationEditor.setSelectionRange(annotationEditor.value.length,annotationEditor.value.length);};
+    const closeAnnotationEditor=()=>{annotationEditGeneration++;annotationEditor.hidden=true;annotationEditor.value='';annotationEditor.style.minWidth='';annotationEditor.style.minHeight='';editingAnnotationId='';annotationDraft=null;};
+    const openAnnotationEditor=(annotation,isNew=false)=>{if(!annotation||annotation.type!=='note')return;annotationEditGeneration++;editingAnnotationId=annotation.id;annotationDraft=isNew?{...annotation}:null;selectedAnnotationId=annotation.id;renderAnnotations();updateAnnotationEditorPosition(annotation,context().presentation);annotationEditor.value=annotation.text||'';annotationEditor.style.color=annotation.color;annotationEditor.hidden=false;fitAnnotationEditor();annotationEditor.focus({preventScroll:true});annotationEditor.setSelectionRange(annotationEditor.value.length,annotationEditor.value.length);};
     const finishAnnotationEdit=(cancelled=false)=>{if(annotationEditor.hidden||annotationEditorCommit)return;annotationEditorCommit=true;const id=editingAnnotationId,draft=annotationDraft,state=context();if(cancelled){closeAnnotationEditor();renderAnnotations();annotationEditorCommit=false;return;}const value=media.presentation(state.base||state.presentation),annotations=[...(value.annotations||[])],index=annotations.findIndex(item=>item.id===id),base=index>=0?annotations[index]:draft;if(!base){closeAnnotationEditor();annotationEditorCommit=false;return;}const rect=surface.getBoundingClientRect(),size=annotationEditor.getBoundingClientRect(),width=Math.max(14,Math.min(100,size.width/Math.max(1,rect.width)*100)),height=Math.max(7,Math.min(100,size.height/Math.max(1,rect.height)*100)),updated={...base,text:annotationEditor.value.slice(0,1000),width,height};if(index>=0)annotations[index]=updated;else if(updated.text.trim())annotations.push(updated);closeAnnotationEditor();if(JSON.stringify(annotations)!==JSON.stringify(value.annotations||[]))writeAnnotation(state,annotations);else render();annotationEditorCommit=false;};
     annotationEditor.addEventListener('input',()=>{const remaining=1000-annotationEditor.value.length;if(remaining<0)annotationEditor.value=annotationEditor.value.slice(0,1000);fitAnnotationEditor();});
     annotationEditor.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();finishAnnotationEdit(true);}else if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();event.stopPropagation();finishAnnotationEdit(false);}});
-    annotationEditor.addEventListener('blur',()=>finishAnnotationEdit(false));
-    const editAnnotationFromEvent=event=>{const group=event.target.closest('[data-annotation-id]');if(!group)return;const item=context().presentation.annotations?.find(annotation=>annotation.id===group.dataset.annotationId);if(item?.type==='note'){event.preventDefault();openAnnotationEditor(item);}};
+    annotationEditor.addEventListener('blur',()=>{const generation=annotationEditGeneration;win.setTimeout(()=>{if(generation===annotationEditGeneration&&!annotationEditor.hidden)finishAnnotationEdit(false);},0);});
+    const editAnnotationFromEvent=event=>{if(event.shiftKey||event.ctrlKey||event.metaKey)return;const group=event.target.closest('[data-annotation-id]');if(!group)return;const item=context().presentation.annotations?.find(annotation=>annotation.id===group.dataset.annotationId);if(item?.type==='note'){event.preventDefault();openAnnotationEditor(item);}};
     const activateAnnotationFromKeyboard=event=>{const group=event.target.closest('[data-annotation-id]');if(!group||!['Enter',' '].includes(event.key))return;const item=context().presentation.annotations?.find(annotation=>annotation.id===group.dataset.annotationId);if(!item)return;event.preventDefault();selectedAnnotationId=item.id;setSelection([]);if(item.type==='note')openAnnotationEditor(item);else render();};
     annotationLayer.addEventListener('dblclick',editAnnotationFromEvent);annotationNotesLayer.addEventListener('dblclick',editAnnotationFromEvent);
     annotationLayer.addEventListener('keydown',activateAnnotationFromKeyboard);annotationNotesLayer.addEventListener('keydown',activateAnnotationFromKeyboard);
@@ -1001,7 +1031,9 @@
         let delta=(angle(point)-angle(start))*180/Math.PI;delta=Math.atan2(Math.sin(delta*Math.PI/180),Math.cos(delta*Math.PI/180))*180/Math.PI;
         return rotateSelection(original,ids,delta,bounds,rect);
       }
-      if(ids.length>1)return moveSelection(original,ids,dx/rect.width*100,dy/rect.height*100);
+      // start/point are already normalized by pointer() into scene percentages.
+      // Dividing their delta by the pixel rect here applied the viewport scale twice.
+      if(ids.length>1)return moveSelection(original,ids,dx,dy);
       const item=items[0];if(!item)return media.presentation(original);
       let changes;
       if(mode==='endpoint-start'||mode==='endpoint-end'){
@@ -1024,15 +1056,25 @@
       return projectSelection(original,ids,candidate=>candidate.id===item.id?changes:{});
     };
     const collectEraseCandidate=(elements,base)=>{if(!eraseDrag)return;const nodes=(Array.isArray(elements)?elements:[elements]).map(element=>element?.closest?.('[data-scene-element]')).filter(Boolean);for(const node of nodes){const item=(eraseDrag.original.elements||[]).find(candidate=>candidate.id===node.dataset.sceneElement);if(item?.type!=='sketch'||eraseDrag.ids.has(item.id))continue;if(authoringFlags(base||eraseDrag.original,item).locked){eraseDrag.locked=true;status.textContent='Um traço bloqueado foi ignorado. Desbloqueie-o em Camadas para removê-lo.';continue;}eraseDrag.ids.add(item.id);node.classList.add('scene-erase-preview');}};
-    surface.addEventListener('click',event=>{const action=event.target.closest('[data-multi-action]')?.dataset.multiAction;if(action&&context().editable&&!parallaxPreview.checked){event.preventDefault();applyMultiAction(action);}});
+    surface.addEventListener('click',event=>{
+      const elementNode=event.target.closest('[data-scene-element]');
+      if(elementNode&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey){const elementId=elementNode.dataset.sceneElement,now=win.performance.now(),secondClick=event.detail>=2||directTextLastClick.id===elementId&&now-directTextLastClick.at<=500;directTextLastClick={id:elementId,at:now};if(secondClick){const item=context().presentation.elements.find(candidate=>candidate.id===elementId);if(item?.type==='text'&&currentTool()==='select'){setSelection([item.id]);render();const selectedNode=surface.querySelector(`[data-scene-element="${CSS.escape(item.id)}"]`);if(beginDirectTextEdit(event,selectedNode||elementNode,item))return;}}}
+      const action=event.target.closest('[data-multi-action]')?.dataset.multiAction;if(action&&context().editable&&!parallaxPreview.checked){event.preventDefault();applyMultiAction(action);}
+    });
+    surface.addEventListener('dblclick',event=>{if(event.shiftKey||event.ctrlKey||event.metaKey)return;const elementNode=event.target.closest('[data-scene-element]');if(!elementNode)return;const item=context().presentation.elements.find(candidate=>candidate.id===elementNode.dataset.sceneElement);if(item?.type!=='text'||currentTool()!=='select')return;setSelection([item.id]);render();const selectedNode=surface.querySelector(`[data-scene-element="${CSS.escape(item.id)}"]`);beginDirectTextEdit(event,selectedNode||elementNode,item);});
     surface.addEventListener('pointerdown',event => {
       if (parallaxPreview.checked) return;
       if(event.target===annotationEditor)return;
+      if(directTextEditor?.node.contains(event.target))return;
+      if(directTextEditor)finishDirectTextEdit(false);
+      const doubleClickNode=event.target.closest('[data-scene-element]');
+      if(doubleClickNode&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey){const elementId=doubleClickNode.dataset.sceneElement,now=win.performance.now(),isSecond=directTextLastClick.id===elementId&&now-directTextLastClick.at<=500;directTextLastClick={id:elementId,at:now};if(isSecond){const item=context().presentation.elements.find(candidate=>candidate.id===elementId);if(item?.type==='text'&&currentTool()==='select'){setSelection([item.id]);render();const selectedNode=surface.querySelector(`[data-scene-element="${CSS.escape(item.id)}"]`);if(beginDirectTextEdit(event,selectedNode||doubleClickNode,item))return;}}}else directTextLastClick={id:'',at:0};
       if(!annotationEditor.hidden)finishAnnotationEdit(false);
       const state=context(),node=event.target.closest('[data-scene-element]'),multiHandle=event.target.closest('[data-multi-handle]');
       if(panMode&&event.button===0&&!event.target.closest('input,textarea,select,[contenteditable="true"],[role="textbox"],button')){const host=surface.closest('.scene-viewport')||surface;panDrag={pointerId:event.pointerId,x:event.clientX,y:event.clientY,left:host.scrollLeft,top:host.scrollTop,host};host.classList.add('scene-pan-dragging');event.preventDefault();surface.setPointerCapture(event.pointerId);return;}
       if (!state.editable || event.button !== 0) return;
       if(pendingInsert){if(pendingInsert.key!==state.key){pendingInsert=null;setTool('select');return;}event.preventDefault();event.stopPropagation();const rect=surface.getBoundingClientRect();drag={key:state.key,pointerId:event.pointerId,start:pointer(event,rect),rect,mode:'point-insert',intent:{...pendingInsert},original:media.presentation(state.presentation)};surface.setPointerCapture(event.pointerId);return;}
+      if(shapeDrawType&&!event.target.closest('input,textarea,select,[contenteditable="true"],[role="textbox"],button')){event.preventDefault();event.stopPropagation();const rect=surface.getBoundingClientRect(),start=pointer(event,rect),elementId=id(),original=media.presentation(state.presentation);drag={key:state.key,pointerId:event.pointerId,start,rect,mode:'shape-insert',shapeType:shapeDrawType,elementId,original,value:original};surface.setPointerCapture(event.pointerId);return;}
       const annotationNode=event.target.closest('[data-annotation-id]');if(annotationNode){const annotationId=annotationNode.dataset.annotationId,annotation=state.presentation.annotations?.find(item=>item.id===annotationId);if(!annotation)return;selectedGroup='';setSelection([]);if(inkMode===''&&selectedAnnotationId===annotationId){const rect=surface.getBoundingClientRect(),start=pointer(event),position=annotationPoint(annotation,state.presentation),target=(state.presentation.elements||[]).find(item=>item.id===annotation.anchor_element_id);annotationDrag={key:state.key,pointerId:event.pointerId,id:annotationId,start,position,original:annotation,preview:{...annotation},target,rect,moved:false};event.preventDefault();event.stopPropagation();surface.setPointerCapture(event.pointerId);return;}selectedAnnotationId=annotationId;render();return;}
       if(inkMode==='eraser'&&(event.target===surface||event.target.classList.contains('scene-elements-layer')||node)){event.preventDefault();event.stopPropagation();eraseDrag={key:state.key,pointerId:event.pointerId,original:media.presentation(state.presentation),ids:new Set(),locked:false};collectEraseCandidate(node,state.base||state.presentation);surface.setPointerCapture(event.pointerId);return;}
       if(['pencil','arrow','note','mark'].includes(inkMode)&&(event.target===surface||event.target.classList.contains('scene-elements-layer')||node)){
@@ -1045,13 +1087,18 @@
       if(event.target.closest('[data-multi-action]'))return;
       if(!node&&!multiHandle){if(event.target===surface||event.target.classList.contains('scene-elements-layer')){event.preventDefault();if(shapeDrawType){const rect=surface.getBoundingClientRect(),start=pointer(event,rect),elementId=id(),original=media.presentation(state.presentation);drag={key:state.key,pointerId:event.pointerId,start,rect,mode:'shape-insert',shapeType:shapeDrawType,elementId,original,value:original};surface.setPointerCapture(event.pointerId);return;}const additive=event.shiftKey||event.ctrlKey||event.metaKey,point={x:event.clientX,y:event.clientY};marquee={key:state.key,pointerId:event.pointerId,start:point,point,initial:[...selectedIds],additive};surface.setPointerCapture(event.pointerId);}return;}
       event.preventDefault(); event.stopPropagation();
-      if(node){const id=node.dataset.sceneElement,modifier=event.shiftKey||event.ctrlKey||event.metaKey;if(modifier){const next=new Set(selectedIds);if(next.has(id))next.delete(id);else next.add(id);setSelection(next);render();return;}if(!selectedIds.has(id))setSelection([id]);}
-      if(subtreeLocked(state.base||state.presentation,selectedIds)){render();status.textContent='A seleção contém conteúdo bloqueado. Você pode identificá-lo e desbloqueá-lo pela árvore de Camadas.';return;}
+      if(node){const id=node.dataset.sceneElement,modifier=event.shiftKey||event.ctrlKey||event.metaKey;if(modifier){const next=new Set(selectedIds);if(next.has(id))next.delete(id);else next.add(id);setSelection(next);render();stageFocusTarget.focus({preventScroll:true});return;}if(!selectedIds.has(id))setSelection([id]);stageFocusTarget.focus({preventScroll:true});}
       const ids=[...selectedIds],base=media.presentation(state.presentation),items=base.elements.filter(item=>ids.includes(item.id));if(!items.length)return;
       const endpoint=event.target.closest('[data-endpoint]')?.dataset.endpoint,singleHandle=event.target.closest('[data-handle]')?.dataset.handle,groupMode=multiHandle?.dataset.multiHandle,mode=endpoint?`endpoint-${endpoint}`:groupMode==='rotate'?'group-rotate':groupMode==='scale'?'group-scale':singleHandle||'move';
+      const authoringBase=state.base||state.presentation,movableItems=items.filter(item=>!authoringFlags(authoringBase,item).locked);
+      if(mode==='move'){
+        if(!movableItems.length){render();status.textContent='Os elementos selecionados estão bloqueados e foram preservados.';return;}
+        if(movableItems.length<items.length)status.textContent='Os elementos desbloqueados serão movidos; os bloqueados permanecerão imóveis.';
+      }else if(subtreeLocked(authoringBase,ids)){render();status.textContent='A transformação foi cancelada: a seleção inclui elementos bloqueados. Desbloqueie-os pela árvore de Camadas.';return;}
       render();
       const start=mode==='group-rotate'||mode==='group-scale'?{x:event.clientX,y:event.clientY}:pointer(event),rect=surface.getBoundingClientRect();
-      drag={key:state.key,pointerId:event.pointerId,ids,items,start,mode,value:base,original:base,bounds:boundsFor(ids),rect};
+      const affectedItems=mode==='move'?movableItems:items,affectedIds=affectedItems.map(item=>item.id);
+      drag={key:state.key,pointerId:event.pointerId,ids:affectedIds,items:affectedItems,start,mode,value:base,original:base,bounds:boundsFor(affectedIds),rect};
       surface.setPointerCapture(event.pointerId);
     });
     surface.addEventListener('pointermove',event => {
@@ -1111,7 +1158,7 @@
     surface.addEventListener('pointercancel',event => finish(event,true));
     surface.addEventListener('lostpointercapture',event => finish(event,true));
     surface.addEventListener('pointerleave',()=>{if(pendingInsert&&!drag)options.preview(context().presentation);});
-    doc.addEventListener('keydown',event=>{if(event.key!=='Escape')return;const active=eraseDrag||annotationDrag||inkDrag||marquee||drag||panDrag;if(active){event.preventDefault();event.stopPropagation();finish({pointerId:active.pointerId},true);return;}if(pendingInsert){event.preventDefault();event.stopPropagation();pendingInsert=null;setTool('select');options.preview(context().presentation);status.textContent='Inserção cancelada; a composição não foi alterada.';}},true);
+    doc.addEventListener('keydown',event=>{if(event.key!=='Escape')return;if(directTextEditor){event.preventDefault();event.stopPropagation();finishDirectTextEdit(true);return;}const active=eraseDrag||annotationDrag||inkDrag||marquee||drag||panDrag;if(active){event.preventDefault();event.stopPropagation();finish({pointerId:active.pointerId},true);return;}if(pendingInsert){event.preventDefault();event.stopPropagation();pendingInsert=null;setTool('select');options.preview(context().presentation);status.textContent='Inserção cancelada; a composição não foi alterada.';}},true);
     surface.addEventListener('keydown',event => {
       if (parallaxPreview.checked) return;
       if(event.key==='Escape'&&(drag||marquee)){event.preventDefault();finish({pointerId:drag?.pointerId??marquee?.pointerId},true);return;}
@@ -1119,10 +1166,17 @@
       if (event.key === 'Escape') { setSelection([]); render(); return; }
       if (!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) return;
       event.preventDefault();
-      if(selectedIds.size>1){const step=event.shiftKey?5:1,ids=[...selectedIds],state=context(),value=moveSelection(state.presentation,ids,event.key==='ArrowLeft'?-step:event.key==='ArrowRight'?step:0,event.key==='ArrowUp'?-step:event.key==='ArrowDown'?step:0);commit(value,state.key,true);return;}
+      if(selectedIds.size>1){const step=event.shiftKey?5:1,state=context(),base=state.base||state.presentation,ids=[...selectedIds].filter(id=>{const item=(base.elements||[]).find(candidate=>candidate.id===id);return item&&!authoringFlags(base,item).locked;});if(!ids.length){status.textContent='Os elementos selecionados estão bloqueados e foram preservados.';return;}const value=moveSelection(state.presentation,ids,event.key==='ArrowLeft'?-step:event.key==='ArrowRight'?step:0,event.key==='ArrowUp'?-step:event.key==='ArrowDown'?step:0);commit(value,state.key,true);return;}
       setSelection([node.dataset.sceneElement]);const item=getItem(context()),step=event.shiftKey?5:.5;
       change({x:item.x+(event.key==='ArrowLeft'?-step:event.key==='ArrowRight'?step:0),y:item.y+(event.key==='ArrowUp'?-step:event.key==='ArrowDown'?step:0)},true);
     });
+    doc.addEventListener('keydown',event=>{
+      if(event.key!=='Delete'||parallaxPreview.checked||doc.body.dataset.workArea!=='scene'||currentTool()!=='select'||event.target.closest?.('input,textarea,select,[contenteditable="true"],[role="textbox"]'))return;
+      if(!(event.target===doc.body||event.target===doc.documentElement||event.target===surface||event.target.closest?.('.scene-viewport,[data-scene-element],[data-annotation-id]')))return;
+      const state=context();if(!state.editable)return;
+      if(selectedAnnotationId){const value=media.presentation(state.base||state.presentation),annotation=value.annotations.find(item=>item.id===selectedAnnotationId);if(annotation){event.preventDefault();writeAnnotation(state,value.annotations.filter(item=>item.id!==annotation.id));status.textContent='Anotação removida. Desfaça para restaurá-la.';}return;}
+      if(!selectedIds.size)return;event.preventDefault();removeSelectedElements();
+    },true);
     parallaxHover.addEventListener('change',() => render(false));
     parallaxReduced.addEventListener('change',() => render(false));
     panel.addEventListener('scene-art-needs-change',() => render(true));

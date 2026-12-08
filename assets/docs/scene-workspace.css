@@ -13,6 +13,8 @@ body[data-work-area] #narrative-presentation.scene-workspace {
  grid-template-rows:auto 42px minmax(160px,1fr) 14px var(--scene-bottom);
  gap:0;padding:0;border:0;border-radius:0;flex:1;min-height:0;max-height:none;overflow:hidden;background:#141414;
 }
+.scene-workspace :is(.scene-context-bar,.scene-tool-rail,.scene-composition-toolbar,.scene-panel-resizer,.scene-left-panel,.scene-inspector,.scene-moments-panel) { -webkit-user-select:none;user-select:none; }
+.scene-workspace :is(input,textarea,select,[contenteditable="true"],[role="textbox"]) { -webkit-user-select:text;user-select:text; }
 body[data-work-area] .scene-workspace #narrative-presentation-form,
 .scene-workspace .scene-workspace-composer { display:contents!important; }
 .scene-workspace-composer > summary { display:none; }
@@ -204,6 +206,61 @@ body[data-work-area] #narrative-presentation.scene-hide-bottom { grid-template-r
  .scene-panel-resizer::after { width:42px;height:4px; }
  .scene-panel-resizer[aria-expanded=false]::after { width:34px;height:5px; }
  .scene-workspace .scene-moment-controls { display:flex;flex-direction:column; }
+}
+
+/* B6.2.5: one stable family control; alternative tools open through context or keyboard. */
+.scene-tool-rail-title { display:none!important; }
+.scene-tool-family { grid-template-columns:minmax(0,1fr);min-height:42px; }
+.scene-tool-primary { position:relative;width:100%;min-height:42px!important;height:42px;border-radius:7px!important; }
+.scene-tool-primary::after { position:absolute;right:4px;bottom:4px;width:7px;height:7px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;content:"";opacity:.72; }
+.scene-tool-primary.is-tool-active::after { color:#d6ad76; }
+.scene-tool-primary:focus-visible { z-index:2;outline:2px solid #f2ce99!important;outline-offset:1px; }
+.scene-zoom-presets-label { display:grid;grid-column:1/-1;gap:2px;color:#929292;font-size:9px;text-align:center; }
+.scene-zoom-presets-label select { width:100%;min-width:0;min-height:28px;padding:3px 4px;border:1px solid #ffffff20;border-radius:5px;color:#d8d8d8;background:#202020;font-size:10px; }
+.scene-panel-layout-transition { transition:grid-template-columns .18s ease,grid-template-rows .18s ease; }
+@media(prefers-reduced-motion:reduce) { .scene-panel-layout-transition { transition:none!important; } }
+
+/* Concentration is a Scene-only authoring layout; it does not invoke the Docs Zen mode. */
+body[data-work-area="scene"].scene-concentration-mode .topbar,
+body[data-work-area="scene"].scene-concentration-mode .work-area-nav,
+body[data-work-area="scene"].scene-concentration-mode > .sidebar { display:none!important; }
+body[data-work-area="scene"].scene-concentration-mode .app { grid-template-columns:minmax(0,1fr)!important;grid-template-rows:0 minmax(0,1fr)!important; }
+body[data-work-area="scene"].scene-concentration-mode .workspace { grid-column:1!important;grid-row:2!important;min-height:0; }
+body[data-work-area="scene"].scene-concentration-mode #narrative-presentation.scene-workspace {
+ position:relative;display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;min-height:0;overflow:hidden;
+}
+.scene-concentrating .scene-context-bar,
+.scene-concentrating .scene-left-panel,
+.scene-concentrating .scene-inspector,
+.scene-concentrating .scene-moments-panel,
+.scene-concentrating .scene-composition-toolbar,
+.scene-concentrating .scene-panel-resizer { display:none!important; }
+.scene-concentrating .scene-stage { position:relative;grid-column:1!important;grid-row:1!important;width:100%;height:100%;min-height:0;padding:18px; }
+.scene-focus-controls { position:fixed;z-index:120;top:12px;left:12px;right:12px;display:flex;align-items:flex-start;justify-content:space-between;pointer-events:none; }
+.scene-focus-controls[hidden] { display:none!important; }
+.scene-focus-controls > button { display:grid;place-items:center;width:38px;min-width:38px;height:38px;min-height:38px;padding:7px;border-color:#ffffff30;border-radius:8px;background:#171717eF;color:#dedede;box-shadow:0 4px 16px #0007;pointer-events:auto; }
+.scene-focus-controls > [data-focus-tools][aria-expanded="true"] { color:#d6ad76;border-color:#d6ad7680;background:#d6ad7620; }
+.scene-focus-controls > button svg { width:21px;height:21px;fill:currentColor; }
+.scene-focus-controls > [data-focus-exit] { font-size:22px;line-height:1; }
+.scene-focus-history { position:absolute;top:0;left:50%;transform:translateX(-50%);display:flex;gap:5px;pointer-events:auto; }
+.scene-focus-history:empty { display:none; }
+.scene-focus-history [data-scene-history] { display:flex;gap:5px; }
+.scene-focus-history button { min-height:36px;padding:5px 10px;border-color:#ffffff28;background:#171717eF;color:#ddd; }
+.scene-concentrating .scene-tool-rail { display:none!important; }
+.scene-concentrating.scene-focus-tools-open .scene-tool-rail { position:fixed;z-index:115;top:60px;bottom:12px;left:12px;display:flex!important;flex-direction:column;align-items:stretch;grid-column:auto;grid-row:auto;width:58px;min-height:0;padding:10px 5px;border:1px solid #ffffff20;border-radius:10px;background:#171717f5;box-shadow:0 10px 32px #0009;overflow-y:auto; }
+.scene-concentrating.scene-focus-tools-open .scene-tool-families { flex-direction:column;overflow-x:hidden;overflow-y:auto; }
+.scene-concentrating.scene-focus-tools-open .scene-tool-family { flex:0 0 42px;grid-template-columns:minmax(0,1fr); }
+.scene-concentrating.scene-focus-tools-open .scene-stage-scale { display:grid;grid-template-columns:1fr 1fr;width:100%; }
+.scene-concentrating.scene-focus-tools-open .scene-stage-scale output,
+.scene-concentrating.scene-focus-tools-open .scene-stage-scale [data-stage-zoom-fit],
+.scene-concentrating.scene-focus-tools-open .scene-zoom-presets-label,
+.scene-concentrating.scene-focus-tools-open .scene-stage-scale small { display:none; }
+body[data-work-area="scene"].scene-concentration-mode .scene-focus-controls :focus-visible,
+body[data-work-area="scene"].scene-concentration-mode .scene-tool-rail :focus-visible { outline-color:#d6ad76; }
+@media(prefers-reduced-motion:reduce) {
+ body[data-work-area="scene"] .scene-focus-controls *,
+ body[data-work-area="scene"] .scene-tool-rail,
+ body[data-work-area="scene"] .scene-tool-primary { transition:none!important;animation:none!important; }
 }
 .scene-context-bar .sequence-context { display:flex!important;align-items:center;gap:8px;min-width:150px;max-width:250px; }
 .scene-context-bar .sequence-context select { min-height:30px; }
