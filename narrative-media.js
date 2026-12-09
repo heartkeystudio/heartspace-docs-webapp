@@ -253,6 +253,25 @@
         order:same(before.elements.map(item => item.id),after.elements.map(item => item.id)) ? null : after.elements.map(item => item.id)
       };
     };
+    const preserveSceneCueOverrides = (patch,existing,resolved) => {
+      const cue=sceneCues(existing?[existing]:[])[0];if(!cue)return patch;
+      const elements=new Map(sceneState(resolved).elements.map(item=>[item.id,item]));
+      const entries=new Map((patch.set||[]).map(item=>[item.id,{...item}]));
+      for(const prior of cue.set){
+        const current=elements.get(prior.id);if(!current)continue;
+        const next=entries.get(prior.id)||{id:prior.id};
+        for(const key of Object.keys(prior))if(key!=='id'&&!has(next,key)&&has(current,key))next[key]=current[key];
+        entries.set(prior.id,next);
+      }
+      patch.set=[...entries.values()];return patch;
+    };
+    const removeSceneCueProperty = (input,blockId,elementId,property) => {
+      const result=presentation(input),cue=result.cues.find(item=>item.block_id===blockId);if(!cue)return result;
+      const patch=cue.set.find(item=>item.id===elementId);if(!patch||!has(patch,property))return result;
+      delete patch[property];cue.set=cue.set.filter(item=>item.id!==elementId||Object.keys(item).some(key=>key!=='id'));
+      result.cues=result.cues.filter(item=>item.block_id!==blockId||item.reset||item.animations.length||Object.keys(item.settings).length||item.set.length||item.remove.length||item.order);
+      return result;
+    };
     const applySceneCue = (current,cue,base) => {
       const start = cue.reset ? sceneState(base) : sceneState(current);
       const byId = new Map(start.elements.filter(item => !cue.remove.includes(item.id)).map(item => [item.id,item]));
@@ -876,7 +895,7 @@
         }
       };
     };
-    return {limits,extensions,normalize,projectRef,source,presentation,position,viewport,element,elements,sceneState,sceneCues,sceneDiff,resolveScene,sceneAnimations,sceneMotion,motionKeys,resolveSceneCharacter,sceneStates,sceneInteractionIssues,playerProfile,orientation,listenMedia,createOrientation,createPlayerDialog,createViewport,createPlayerShell,createScene,sniff};
+    return {limits,extensions,normalize,projectRef,source,presentation,position,viewport,element,elements,sceneState,sceneCues,sceneDiff,preserveSceneCueOverrides,removeSceneCueProperty,resolveScene,sceneAnimations,sceneMotion,motionKeys,resolveSceneCharacter,sceneStates,sceneInteractionIssues,playerProfile,orientation,listenMedia,createOrientation,createPlayerDialog,createViewport,createPlayerShell,createScene,sniff};
   }
   const media = createNarrativeMedia();
   media.sourceCode = createNarrativeMedia.toString();

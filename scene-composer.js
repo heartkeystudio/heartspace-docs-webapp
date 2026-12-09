@@ -242,6 +242,39 @@
     };
     const context = () => read();
     const getItem = state => selectedIds.size === 1 ? media.presentation(state.presentation).elements.find(item => item.id === selected) : null;
+    const collectiveProperties={
+      x:['*'],y:['*'],width:['*'],height:['*'],scale:['*'],rotation:['*'],opacity:['*'],visible:['*'],anchor_x:['*'],anchor_y:['*'],parallax_x:['*'],parallax_y:['*'],flip_x:['*'],flip_y:['*'],
+      fill:['rectangle','ellipse'],stroke:['rectangle','ellipse','line','arrow'],stroke_width:['rectangle','ellipse','line','arrow'],
+      color:['text','button'],font_size:['text','button'],align:['text','button'],x1:['line','arrow'],y1:['line','arrow'],x2:['line','arrow'],y2:['line','arrow']
+    };
+    const getInspectorSelection=()=>{
+      const state=context(),current=media.presentation(state.presentation),base=media.presentation(state.base||state.presentation),cue=state.index>=0?base.cues.find(item=>item.block_id===state.blockId):null;
+      const localById=new Map((cue?.set||[]).map(item=>[item.id,item]));
+      const items=[...selectedIds].map(id=>{
+        const item=current.elements.find(candidate=>candidate.id===id);if(!item)return null;
+        const baseItem=base.elements.find(candidate=>candidate.id===id)||item,local=localById.get(id)||{};
+        return {id,name:item.name||item.type,type:item.type,locked:authoringFlags(base,baseItem).locked,values:item,localProperties:Object.keys(local).filter(key=>key!=='id')};
+      }).filter(Boolean);
+      return {key:state.key,index:state.index,blockId:state.blockId||'',editable:Boolean(state.editable),items,collectiveProperties};
+    };
+    const applyCollectiveProperties=(changes,expectedKey)=>{
+      const state=context();if(!state.editable||state.key!==expectedKey||selectedIds.size<2||!changes||typeof changes!=='object')return false;
+      const keys=Object.keys(changes);if(!keys.length||keys.some(property=>!Object.hasOwn(collectiveProperties,property)))return false;
+      const base=media.presentation(state.base||state.presentation),current=media.presentation(state.presentation),selectedItems=current.elements.filter(item=>selectedIds.has(item.id));
+      const eligible=selectedItems.filter(item=>!authoringFlags(base,base.elements.find(candidate=>candidate.id===item.id)||item).locked&&keys.some(property=>collectiveProperties[property].includes('*')||collectiveProperties[property].includes(item.type)));
+      if(!eligible.length){status.textContent='Nenhum elemento desbloqueado pode receber esta propriedade.';return false;}
+      const applicable=eligible.map(item=>({item,changes:Object.fromEntries(keys.filter(property=>collectiveProperties[property].includes('*')||collectiveProperties[property].includes(item.type)).map(property=>[property,changes[property]]))})).filter(entry=>Object.keys(entry.changes).length);
+      if(!applicable.length)return false;
+      const updated=media.presentation(state.presentation),byId=new Map(applicable.map(entry=>[entry.item.id,entry.changes]));
+      updated.elements=updated.elements.map(item=>byId.has(item.id)?media.element({...item,...byId.get(item.id)}):item);
+      if(!commit(updated,state.key,true))return false;
+      const blocked=selectedItems.length-applicable.length;status.textContent=`Propriedade aplicada a ${applicable.length} elemento${applicable.length===1?'':'s'} em uma operação.${blocked?` ${blocked} elemento${blocked===1?'':'s'} bloqueado${blocked===1?'':'s'} ou incompatível permaneceu sem alterações.`:''}`;return true;
+    };
+    const restoreInheritedProperty=property=>{
+      const state=context(),selection=getInspectorSelection(),entry=selection.items.length===1?selection.items[0]:null;
+      if(!entry||entry.locked||!state.editable||state.index<0||!entry.localProperties.includes(property)||!options.writeInheritedProperty?.(state.key,entry.id,property))return false;
+      render(true);status.textContent=`${property} voltou a herdar o valor anterior. Desfaça para restaurar a definição local.`;return true;
+    };
     const setSelection = ids => {
       selectedIds = new Set(ids);
       selected = selectedIds.size === 1 ? [...selectedIds][0] : '';
@@ -544,7 +577,7 @@
       groupActions.querySelector('[data-layer-action="duplicate"]').disabled=!state.editable||!selectedGroupExists||((state.base?.elements||[]).length>=80)||subtreeLocked(authoringBase,descendants(authoringBase,selectedGroup));
       groupActions.querySelector('[data-layer-action="delete"]').disabled=!state.editable||!selectedGroupExists||subtreeLocked(authoringBase,descendants(authoringBase,selectedGroup));
       properties.hidden = !active;
-      panel.dispatchEvent(new win.CustomEvent('scene-selection-change',{detail:{id:active?.id || '',name:selectedIds.size > 1 ? `${selectedIds.size} elementos selecionados` : active?.name || '',count:selectedIds.size}}));
+      panel.dispatchEvent(new win.CustomEvent('scene-selection-change',{detail:{id:active?.id || '',ids:[...selectedIds],name:selectedIds.size > 1 ? `${selectedIds.size} elementos selecionados` : active?.name || '',count:selectedIds.size}}));
       if (populate) {
         const characters = fields.find(field => field.dataset.field === 'character_id');
         characters.replaceChildren(new Option('Escolha um personagem',''),...state.characters.map(character => new Option(character.name,character.id)));
@@ -1181,7 +1214,7 @@
     parallaxReduced.addEventListener('change',() => render(false));
     panel.addEventListener('scene-art-needs-change',() => render(true));
     const insertLibraryResourceAt=(resource,point)=>{if(!resource)return false;if(resource.kind==='native')return addNative(resource.id,point);const initialSize=resource.initialSize||null;if(resource.kind==='character')return add('character',null,point,{characterId:resource.character?.id,name:resource.name||'',initialSize});return add('image',resource.asset,point,{representationId:resource.kind==='representation'?resource.id:'',artNeedId:resource.artNeedId||'',name:resource.name||'',initialSize});};
-    return {render,setTool,getTool:currentTool,getContextKey:()=>context().key,renderNativePreview,measureInitialImageSize,cancelPendingInsertion(){if(!pendingInsert)return false;pendingInsert=null;setTool('select');options.preview(context().presentation);status.textContent='Inserção cancelada; a composição não foi alterada.';return true;},hasActiveGesture:()=>Boolean(eraseDrag||annotationDrag||inkDrag||marquee||drag||panDrag),armAssetInsertion(asset,{representationId='',artNeedId='',name='',initialSize=null}={}){return armInsertion('image','image',asset,null,{representationId,artNeedId,name,initialSize});},armCharacterInsertion(character,initialSize=null){if(!character?.id)return false;return armInsertion('character','character',null,'',{characterId:character.id,name:character.name||'',initialSize});},armNativeInsertion(nativeId){return armInsertion(`native:${nativeId}`,'native',null,nativeId);},insertAssetAtCenter(asset,{representationId='',artNeedId='',name='',initialSize=null}={}){return add('image',asset,{x:50,y:50},{representationId,artNeedId,name,initialSize});},insertCharacterAtCenter(character,initialSize=null){if(!character?.id)return false;return add('character',null,{x:50,y:50},{characterId:character.id,name:character.name||'',initialSize});},insertNativeAtCenter(nativeId){return addNative(nativeId,{x:50,y:50});},insertLibraryResourceAtClientPoint(resource,clientX,clientY){return insertLibraryResourceAt(resource,pointer({clientX,clientY},surface.getBoundingClientRect()));},pickProjectImage(){return options.pickAsset?.('image');},clearSelection(){selectedAnnotationId='';selectedGroup='';setSelection([]);render();return true;},requestRepresentationComparison(occurrence,representationId){return showRepresentationComparison(occurrence,null,representationId);},requestCollectiveRepresentationComparison(representationId){return showCollectiveRepresentationComparison(representationId);},selectElement(elementId){const state=context();if(!state.presentation.elements.some(item=>item.id===elementId))return false;selectedAnnotationId='';selectedGroup='';setSelection([elementId]);render();return true;},selectAnnotation(annotationId){const state=context();if(!state.presentation.annotations?.some(item=>item.id===annotationId))return false;selectedAnnotationId=annotationId;selectedGroup='';setSelection([]);render();annotationLayer.querySelector(`[data-annotation-id="${CSS.escape(annotationId)}"]`)?.scrollIntoView?.({block:'nearest',inline:'nearest'});return true;},stopParallaxPreview:() => setParallaxPreview(false)};
+    return {render,setTool,getTool:currentTool,getContextKey:()=>context().key,getInspectorSelection,applyCollectiveProperties,restoreInheritedProperty,renderNativePreview,measureInitialImageSize,cancelPendingInsertion(){if(!pendingInsert)return false;pendingInsert=null;setTool('select');options.preview(context().presentation);status.textContent='Inserção cancelada; a composição não foi alterada.';return true;},hasActiveGesture:()=>Boolean(eraseDrag||annotationDrag||inkDrag||marquee||drag||panDrag),armAssetInsertion(asset,{representationId='',artNeedId='',name='',initialSize=null}={}){return armInsertion('image','image',asset,null,{representationId,artNeedId,name,initialSize});},armCharacterInsertion(character,initialSize=null){if(!character?.id)return false;return armInsertion('character','character',null,'',{characterId:character.id,name:character.name||'',initialSize});},armNativeInsertion(nativeId){return armInsertion(`native:${nativeId}`,'native',null,nativeId);},insertAssetAtCenter(asset,{representationId='',artNeedId='',name='',initialSize=null}={}){return add('image',asset,{x:50,y:50},{representationId,artNeedId,name,initialSize});},insertCharacterAtCenter(character,initialSize=null){if(!character?.id)return false;return add('character',null,{x:50,y:50},{characterId:character.id,name:character.name||'',initialSize});},insertNativeAtCenter(nativeId){return addNative(nativeId,{x:50,y:50});},insertLibraryResourceAtClientPoint(resource,clientX,clientY){return insertLibraryResourceAt(resource,pointer({clientX,clientY},surface.getBoundingClientRect()));},pickProjectImage(){return options.pickAsset?.('image');},clearSelection(){selectedAnnotationId='';selectedGroup='';setSelection([]);render();return true;},requestRepresentationComparison(occurrence,representationId){return showRepresentationComparison(occurrence,null,representationId);},requestCollectiveRepresentationComparison(representationId){return showCollectiveRepresentationComparison(representationId);},selectElement(elementId){const state=context();if(!state.presentation.elements.some(item=>item.id===elementId))return false;selectedAnnotationId='';selectedGroup='';setSelection([elementId]);render();return true;},selectAnnotation(annotationId){const state=context();if(!state.presentation.annotations?.some(item=>item.id===annotationId))return false;selectedAnnotationId=annotationId;selectedGroup='';setSelection([]);render();annotationLayer.querySelector(`[data-annotation-id="${CSS.escape(annotationId)}"]`)?.scrollIntoView?.({block:'nearest',inline:'nearest'});return true;},stopParallaxPreview:() => setParallaxPreview(false)};
   };
   root.HeartspaceSceneComposer = {create,fitInitialImageSize};
 })(globalThis);

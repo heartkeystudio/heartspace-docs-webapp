@@ -6695,6 +6695,7 @@
           const existing = base.cues.find(cue => cue.block_id === context.blockId);
           const before = existing?.reset ? HeartspaceNarrativeMedia.sceneState(base) : HeartspaceNarrativeMedia.resolveScene(base,context.nodes,context.index - 1);
           const patch = HeartspaceNarrativeMedia.sceneDiff(before,presentation);
+          HeartspaceNarrativeMedia.preserveSceneCueOverrides(patch,existing,presentation);
           patch.block_id = context.blockId; patch.reset = existing?.reset === true; patch.animations = existing?.animations || [];
           base.cues = base.cues.filter(cue => cue.block_id !== context.blockId);
           if (patch.reset || patch.animations.length || Object.keys(patch.settings).length || patch.set.length || patch.remove.length || patch.order) {
@@ -6732,6 +6733,17 @@
         commitSceneAuthoringMutation(historyMutation,sequence);
         applyNarrativePresentationPreview(sceneMomentContext().presentation); renderSceneMomentControls(); queueSave(); return true;
       };
+      const writeSceneInheritedProperty = (expected,elementId,property) => {
+        const context=sceneMomentContext();
+        if(context.key!==expected||!context.editable||context.index<0||!context.presentation.elements.some(item=>item.id===elementId))return false;
+        const sequence=activeNarrativeSequence();if(!sequence)return false;
+        const base=normalizeNarrativePresentation(sequence.presentation),existing=base.cues.find(cue=>cue.block_id===context.blockId);
+        if(!existing?.set.some(item=>item.id===elementId&&Object.prototype.hasOwnProperty.call(item,property)))return true;
+        const next=HeartspaceNarrativeMedia.removeSceneCueProperty(base,context.blockId,elementId,property);
+        if(HeartspaceDocsHistoryPatch.equal(base,next))return true;
+        const historyMutation=captureSceneAuthoringMutation(sequence);sequence.presentation=normalizeNarrativePresentation(next);
+        commitSceneAuthoringMutation(historyMutation,sequence);applyNarrativePresentationPreview(sceneMomentContext().presentation);renderSceneMomentControls();queueSave();return true;
+      };
       const writeSceneStructure = (expected,presentation) => {
         const context=sceneMomentContext();
         if(context.key!==expected||!context.editable)return false;
@@ -6761,7 +6773,7 @@
       const sceneComposer = HeartspaceSceneComposer.create({
         parent:document.querySelector('#narrative-presentation-form'),surface:narrativePresentationPreview,
         pickAsset:(kind,options) => projectAssets.pick(kind,options),describeAsset:projectAssets.describe,
-        read:sceneMomentContext,preview:applyNarrativePresentationPreview,write:writeSceneComposition,writeStructure:writeSceneStructure,writeAnimation:writeSceneAnimation,
+        read:sceneMomentContext,preview:applyNarrativePresentationPreview,write:writeSceneComposition,writeStructure:writeSceneStructure,writeAnimation:writeSceneAnimation,writeInheritedProperty:writeSceneInheritedProperty,
         artNeedOptions:()=>artNeedRowsProvider?.('project')||[],
         artRepresentations:()=>authoringArtRepresentations,
         artRepresentationUsage:representationId=>artRepresentationUsage(authoringCache().source,representationId),

@@ -158,6 +158,21 @@ body[data-work-area] .scene-stage .narrative-presentation-preview { min-height:0
 .scene-inspector .scene-screen-settings { margin:0;padding:10px; }
 .scene-inspector [data-properties] > .scene-composer-body { padding-top:0; }
 .scene-inspector input[type=checkbox] { width:16px; }
+.scene-inspector-section { min-width:0;margin:0 0 8px;border:1px solid #ffffff18;border-radius:6px;background:#ffffff03; }
+.scene-inspector-section > summary { padding:8px 10px;color:#ddd;font-size:11px;font-weight:600;cursor:pointer; }
+.scene-inspector-section-body { display:grid;gap:9px;padding:9px 10px 11px; }
+.scene-inspector-section-body > label { min-width:0; }
+.scene-property-origin-actions { display:flex;align-items:center;justify-content:space-between;gap:8px;color:#aaa;font-size:10px; }
+.scene-property-origin-actions[hidden],.scene-property-origin[hidden],.scene-property-inherit[hidden] { display:none!important; }
+.scene-property-inherit { min-height:24px!important;padding:3px 6px!important;color:#d6ad76!important;font-size:10px!important; }
+.scene-inspector-collective { display:grid;gap:9px;min-width:0;margin:0;padding:10px;border:1px solid #d6ad7655;border-radius:7px; }
+.scene-inspector-collective legend { padding:0 5px;color:#e4c79c;font-size:11px;font-weight:600; }
+.scene-inspector-collective > p { margin:0;color:#aaa;font-size:10px;line-height:1.5; }
+.scene-inspector-collective [data-collective-fields] { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px; }
+.scene-inspector-collective .scene-collective-field { display:grid;gap:4px;min-width:0;color:#ccc;font-size:10px; }
+.scene-inspector-collective .scene-collective-field input,.scene-inspector-collective .scene-collective-field select { box-sizing:border-box;width:100%;min-width:0;min-height:30px;padding:4px 6px; }
+.scene-inspector-collective .scene-collective-field input[type=checkbox] { justify-self:start; }
+.scene-inspector-collective .scene-collective-field small { color:#929292;font-size:9px;line-height:1.35; }
 .scene-moments-panel { grid-column:4;grid-row:5;overflow:auto;min-width:0;padding:10px 14px;background:#191919; }
 .scene-workspace .scene-moment-controls { display:grid;grid-template-columns:minmax(150px,1fr) minmax(150px,1fr);gap:8px 18px;border:0;padding:0; }
 .scene-workspace .scene-moment-controls > label:first-child { grid-column:1; }
