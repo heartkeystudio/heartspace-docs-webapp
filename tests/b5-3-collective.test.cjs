@@ -52,7 +52,7 @@ function collectiveHarness(externalUpdate=source=>source){
     findArtRepresentationStateTarget:(value,target)=>value.documents.find(row=>row.id===target.documentId)?.narrative.sequences.find(row=>row.id===target.sequenceId)?.presentation.elements.find(row=>row.id===target.elementId)||null,
     artRepresentationEffectiveState:(value,target)=>value.documents.find(row=>row.id===target.documentId)?.narrative.sequences.find(row=>row.id===target.sequenceId)?.presentation.elements.find(row=>row.id===target.elementId)||null,
     artRepresentationItemLocked:(_presentation,item)=>item.locked===true,
-    readRepresentationDimensions:async()=>({width:100,height:80}),resizeOccurrenceToRepresentation:()=>{},
+    readRepresentationDimensions:async()=>({width:100,height:80}),resizeOccurrenceToRepresentation:(item,_asset,dimensions)=>{const ratio=dimensions.width/dimensions.height*(720/1280),width=item.height*ratio,anchor=Number(item.anchor_x??50)/100;item.x=Number(item.x||0)+(item.width-width)*anchor;item.width=width;item.fit='contain';},
     HeartspaceNarrativeMedia:{normalize:asset=>asset},HeartspaceDocsAuthoring:{validate:value=>value},
     document:{querySelector(selector){if(selector==='.app')return {inert:false};if(selector==='.scene-workspace-composer')return {dispatchEvent(){}};return null;},createElement(){return {innerHTML:''};}},
     CustomEvent:function(){},statusMessage:()=>{}
@@ -72,15 +72,36 @@ test('B5.3 usage list groups one occurrence and reports base, inherited, explici
     ]}}]}},
     {id:'doc-b',title:'Documento B',body:'',narrative:{sequences:[{id:'seq-b',title:'Sequência B',presentation:{elements:[{id:'door-b',name:'Porta B',type:'native',native_id:'door',visual_representation_id:'rep-source'}],cues:[]}}]}}
   ]};
-  const rows=usageFor(source,'rep-source');
+  const rows=usageFor(source,'rep-source',[{id:'beat-preserved',sequence_id:'seq-a',title:'Momento preservado'},{id:'beat-inherited',sequence_id:'seq-a',title:'Momento herdado'},{id:'beat-explicit',sequence_id:'seq-a',title:'Momento explícito'}].map(node=>({node})));
   assert.equal(rows.length,2,'momentos are states of an occurrence, not additional occurrences');
   const a=rows.find(row=>row.elementId==='door-a');
   assert.ok(a.affectedStates.includes('Composição base'));
-  assert.ok(a.affectedStates.some(value=>value.includes('beat-explicit')));
-  assert.ok(a.inheritedMoments.includes('beat-inherited'));
-  assert.ok(a.preservedMoments.some(value=>value.includes('beat-preserved')));
+  assert.ok(a.affectedStates.some(value=>value.includes('Momento explícito')));
+  assert.ok(a.inheritedMoments.includes('Momento herdado'));
+  assert.ok(a.preservedMoments.some(value=>value.includes('Momento preservado')));
   assert.equal(a.locked,true,'an ancestor group lock must prevent silent inclusion');
   assert.equal(rows.find(row=>row.elementId==='door-b').documentId,'doc-b');
+});
+
+test('B6.5 narrative-state labels do not expose technical cue identifiers',()=>{
+  const source={documents:[{id:'doc-a',title:'Documento A',body:'',narrative:{sequences:[{id:'seq-a',title:'Sequência A',presentation:{elements:[{id:'door-a',name:'Porta',type:'native',visual_representation_id:'rep-source'}],cues:[{block_id:'private-cue-id',set:[]}]}}]}}]};
+  const rows=usageFor(source,'rep-source',[{id:'private-cue-id',sequence_id:'seq-a'}].map(node=>({node})));
+  assert.ok(rows[0].inheritedMoments.includes('Momento 1'));
+  assert.ok(!rows[0].inheritedMoments.includes('private-cue-id'));
+  const unnamed={documents:[{id:'doc-a',title:'Documento A',body:'',narrative:{sequences:[{id:'seq-a',presentation:{elements:[{id:'private-element-id',type:'native',visual_representation_id:'rep-source'}],cues:[]}}]}}]};
+  assert.equal(usageFor(unnamed,'rep-source')[0].elementName,'Elemento da composição');
+  assert.notEqual(usageFor(unnamed,'rep-source')[0].elementName,'private-element-id');
+});
+
+test('B6.5 usage fixture keeps same-named occurrences distinct across sequences and documents',()=>{
+  const make=(id,title,element)=>({id,title,body:'',narrative:{sequences:[{id:`seq-${id}-1`,title:'Interior',presentation:{elements:[{id:element,name:'Porta',visual_representation_id:'rep-source'}],cues:[]}}]}});
+  const source={documents:[make('doc-a','Documento A','door-a'),make('doc-b','Documento B','door-b')]};
+  source.documents[0].narrative.sequences.push({id:'seq-a-2',title:'Exterior',presentation:{elements:[{id:'door-a-2',name:'Porta',visual_representation_id:'rep-source'}],cues:[]}});
+  const rows=usageFor(source,'rep-source');
+  assert.equal(rows.length,3);
+  assert.equal(new Set(rows.map(row=>JSON.stringify([row.documentId,row.sequenceId,row.elementId]))).size,3);
+  assert.equal(JSON.stringify(rows.map(row=>`${row.documentTitle} · ${row.sequenceTitle}`).sort()),JSON.stringify(['Documento A · Exterior','Documento A · Interior','Documento B · Interior']));
+  assert.ok(rows.every(row=>row.elementName==='Porta'));
 });
 
 test('B5.3 replacement targets only base and explicit references to the source representation',()=>{
@@ -135,16 +156,28 @@ test('B5.3 applies one cross-document operation and rebases unrelated durable ed
   const {context,run}=collectiveHarness(source=>{source.documents[2].title='Documento C · editado em outra aba';return source;});
   const result=await run('rep-source','rep-target',[
     {documentId:'doc-a',sequenceId:'seq-doc-a',elementId:'door-a',fit:'contain'},
-    {documentId:'doc-b',sequenceId:'seq-doc-b',elementId:'door-b',fit:'contain'}
+    {documentId:'doc-b',sequenceId:'seq-doc-b',elementId:'door-b',fit:'cover'}
   ]);
   assert.equal(result,true);
   const saved=context.durable;
   assert.equal(saved.documents[0].narrative.sequences[0].presentation.elements[0].visual_representation_id,'rep-target');
   assert.equal(saved.documents[1].narrative.sequences[0].presentation.elements[0].visual_representation_id,'rep-target');
+  assert.equal(saved.documents[1].narrative.sequences[0].presentation.elements[0].fit,'cover','per-occurrence cover framing is retained');
   assert.equal(saved.documents[2].narrative.sequences[0].presentation.elements[0].visual_representation_id,'rep-source','unselected occurrence remains unchanged');
   assert.equal(saved.documents[2].title,'Documento C · editado em outra aba','unrelated durable edit is retained');
   assert.equal(context.owner.session.history.length,1,'cross-document replacement is one action in the initiating document history');
   assert.equal(context.writes.length,1);
+});
+
+test('B6.5 collective resize applies the same anchor-preserving geometry rule as the contextual preview',async()=>{
+  const {context,run}=collectiveHarness();
+  assert.equal(await run('rep-source','rep-target',[{documentId:'doc-a',sequenceId:'seq-doc-a',elementId:'door-a',fit:'resize'}]),true);
+  const item=context.durable.documents[0].narrative.sequences[0].presentation.elements[0];
+  assert.equal(item.width,30*(100/80)*(720/1280));
+  assert.equal(item.x,20+(25-item.width)*.5);
+  assert.equal(item.height,30);
+  assert.equal(item.fit,'contain');
+  assert.equal(context.owner.session.history.length,1);
 });
 
 test('B5.3 cancels the full operation when one selected target changed concurrently',async()=>{
@@ -237,4 +270,28 @@ test('B5.3 comparison exposes explicit occurrence selection, framing, state cons
   assert.match(composer,/sourceRepresentationId/);
   assert.match(html,/kind:'art-representation-collective'/);
   assert.match(html,/representationChanges:changes/);
+});
+
+test('B6.5 comparison supports hierarchical reach, independent consultation, live summary, attention filters and contextual hotspot display',()=>{
+  assert.match(composer,/data-collective-summary/);
+  assert.match(composer,/Filtrar ocorrências por atenção/);
+  assert.match(composer,/data-document-group/);
+  assert.match(composer,/data-sequence-group/);
+  assert.match(composer,/ocorrência \$\{ordinal\}/);
+  assert.match(composer,/textContent='Consultar'/);
+  assert.match(composer,/collectiveConsultedKey=check\.value/);
+  assert.match(composer,/data-occurrence-check/);
+  assert.match(composer,/collectiveConsultedKey,occurrence=/,'a prévia só deve acompanhar uma ocorrência explicitamente consultada');
+  assert.match(composer,/Clique em Consultar em uma ocorrência disponível para ver seus estados narrativos e regiões interativas/,'a prévia inicial explica como consultar');
+  assert.match(composer,/candidate=replacementDialog\.querySelector\('\[data-proposed-representation\]'\),candidateId=/,'a imagem escolhida deve existir no escopo da atualização da prévia');
+  assert.match(composer,/data-collective-consult-status role="status" aria-live="polite"/);
+  assert.match(composer,/scene-collective-preview \.scene-element\[data-element-type=hotspot\]/,'as regiões devem estar visíveis na prévia contextual sem ativar a edição');
+  assert.match(composer,/collectivePreviewRenderer\.layer\.classList\.add\('scene-collective-preview'\)/);
+  assert.doesNotMatch(composer,/frame\.querySelector\('\.scene-canvas'\)/,'o preview renderer não contém um scene-canvas dentro do frame');
+  assert.match(composer,/check\.addEventListener\('change',\(\)=>\{updateCollectiveSelection\(\);validateReplacementFit\(\);\}\)/,'consultar e selecionar são ações independentes');
+  assert.match(composer,/target\.fit=selectedMode/);
+  assert.match(composer,/Number\(target\.width\)-width\)\*ax/);
+  assert.match(composer,/data-collective-summary/);
+  assert.match(composer,/data-occurrence-fit/);
+  assert.match(composer,/refreshCollectiveContextPreview\(\);updateCollectiveSelection\(\);validateReplacementFit\(\)/);
 });

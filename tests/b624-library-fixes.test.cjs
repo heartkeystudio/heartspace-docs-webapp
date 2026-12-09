@@ -89,6 +89,24 @@ test('B6.4 exposes secondary ficha operations progressively with keyboard-visibl
   assert.match(css,/\.scene-art-need-thumbnail/);
 });
 
+test('B6.5 labels individual and collective replacement as distinct operations',()=>{
+  assert.match(workspaceSource,/Comparar e substituir esta ocorrência…/);
+  assert.match(workspaceSource,/Comparar e substituir várias ocorrências…/);
+  assert.match(composerSource,/Comparação coletiva de representação/);
+  assert.match(composerSource,/Comparar representação/);
+});
+
+test('B6.5 P01 keeps the collective comparison compact, legible and free of nested list scrolling',()=>{
+  assert.match(composerSource,/maxWidth:'min\(940px, calc\(100vw - 32px\)\)'/);
+  assert.match(composerSource,/maxHeight:'min\(88dvh, 860px\)',overflowY:'auto'/);
+  assert.match(composerSource,/grid-column:1;grid-row:2/);
+  assert.match(composerSource,/grid-column:2;grid-row:2/);
+  assert.match(composerSource,/max-height:none;overflow:visible/);
+  assert.match(composerSource,/position:sticky;top:0/);
+  assert.match(composerSource,/data-collective-summary\]\{position:sticky;top:0;z-index:2;margin:0;padding:7px 9px;border:0;border-bottom/);
+  assert.match(composerSource,/Todas as ocorrências estão bloqueadas\. Desbloqueie uma ocorrência para consultar sua prévia\./);
+});
+
 test('B6.4 P01 uses project-level reversible art-need operations for v7+ documents',()=>{
   const start=composerSource.indexOf("if(field.matches('[data-placeholder-toggle]'))");
   const end=composerSource.indexOf("if(field.matches('[data-placeholder-link]'))",start);

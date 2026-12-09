@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fixture descartável — consulta contextual B6.5-P02</title>
+  <style>
+    body{margin:0;padding:24px;background:#11161b;color:#ece8e0;font:16px system-ui,sans-serif}
+    main{max-width:1100px;margin:auto}h1{font-size:1.25rem}#scene{position:relative;width:min(100%,800px);aspect-ratio:16/9;margin:20px 0;background:#202b35;border:1px solid #63707b}
+    .scene-canvas{position:absolute;inset:0}.scene-elements-layer{position:absolute;inset:0}
+    #result{padding:10px;background:#202428;color:#e4dfd6}.fixture-note{color:#b9c0c7}
+  </style>
+  <script src="../narrative-media.js"></script>
+  <script src="../scene-composer.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Fixture descartável — B6.5-P02</h1>
+    <p class="fixture-note">Projeto v10 inteiramente em memória. Consultar não altera seleção, fonte ou histórico.</p>
+    <div id="scene"><div class="scene-canvas"><div class="scene-elements-layer"></div></div></div>
+    <section id="composer"></section>
+    <p id="result" role="status">Fixture pronta.</p>
+  </main>
+  <script>
+    (()=>{
+      window.addEventListener('error',event=>{document.querySelector('#result').textContent=`Erro de fixture: ${event.message}`;});
+      const image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Vd8AAAAASUVORK5CYII=';
+      const source={name:'origem.svg',data:image},target={name:'proposta.svg',data:image};
+      const use={documentId:'doc-fixture',documentTitle:'Documento descartável',sequenceId:'seq-fixture',sequenceTitle:'Sequência de teste',elementId:'element-art',elementName:'Personagem',locked:false,affectedStates:['Cena inicial'],inheritedMoments:[],preservedMoments:[]};
+      const presentation={scene:'#263544',dialogue_visible:false,groups:[],elements:[
+        {id:'element-art',type:'image',name:'Personagem',asset:source,visual_representation_id:'rep-source',x:20,y:18,width:28,height:64,anchor_x:50,anchor_y:100,opacity:100,visible:true,fit:'contain'},
+        {id:'element-hotspot',type:'hotspot',name:'Porta interativa',x:26,y:34,width:16,height:28,anchor_x:50,anchor_y:50,opacity:100,visible:true,fill:'#247bba',stroke:'#f0ca83',stroke_width:2}
+      ],cues:[],annotations:[]};
+      const state={key:'fixture-context',schemaVersion:10,editable:true,documentId:use.documentId,sequenceId:use.sequenceId,index:-1,presentation,base:presentation,blockId:''};
+      const initial=JSON.stringify(state.presentation),history=[];
+      const composer=HeartspaceSceneComposer.create({
+        parent:document.querySelector('#composer'),surface:document.querySelector('#scene .scene-canvas'),
+        read:()=>state,write:()=>false,preview:()=>{},describeAsset:asset=>asset?.name||'',
+        artRepresentations:()=>[
+          {id:'rep-source',art_need_id:'need-fixture',name:'mulhersombria',asset:source},
+          {id:'rep-target',art_need_id:'need-fixture',name:'proposta de teste',asset:target}
+        ],artRepresentationUsage:()=>[use],artRepresentationContexts:()=>[
+          {label:'Cena inicial',affected:true,presentation:JSON.parse(JSON.stringify(state.presentation))}
+        ],artNeedRepresentation:()=>({type:'image',name:'Proposta',x:20,y:18,width:28,height:64,anchor_x:50,anchor_y:100})
+      });
+      composer.requestCollectiveRepresentationComparison('rep-source');
+      window.fixtureEvidence=()=>({
+        dialogOpen:document.querySelector('.scene-representation-compare')?.open===true,
+        initialPrompt:document.querySelector('[data-context-representation]')?.textContent||'',
+        consulted:document.querySelector('[data-occurrence-row][data-consulted="true"]')?.textContent||'',
+        hotspotVisible:!!document.querySelector('.scene-collective-preview [data-scene-element="element-hotspot"] .scene-element-content')&&getComputedStyle(document.querySelector('.scene-collective-preview [data-scene-element="element-hotspot"] .scene-element-content')).visibility==='visible',
+        selection:[...document.querySelectorAll('[data-occurrence-check]')].map(input=>input.checked),
+        summary:document.querySelector('[data-collective-summary]')?.textContent||'',
+        sourceUnchanged:JSON.stringify(state.presentation)===initial,
+        historyEntries:history.length,
+        status:document.querySelector('[data-collective-consult-status]')?.textContent||''
+      });
+    })();
+  </script>
+</body>
+</html>
