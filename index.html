@@ -426,9 +426,19 @@
     .narrative-block[data-narrative-type="variation"] { --narrative-accent:#a787d8; }
     .narrative-block[data-reading-empty="true"] { min-height:26px; margin:2px 0 6px; overflow:visible; }
     .narrative-reading { min-width:0; }
-    .narrative-marker { position:absolute; z-index:7; top:-2px; right:0; display:flex; align-items:center; width:auto; min-width:6px; max-width:6px; height:24px; padding:0; overflow:hidden; border:1px solid color-mix(in srgb,var(--narrative-accent) 48%,transparent); border-radius:999px; color:transparent; background:#1d1d1df2; box-shadow:0 4px 14px #00000077; font-size:0; font-weight:720; letter-spacing:.06em; line-height:1; text-transform:uppercase; opacity:.55; transform:translateX(2px); transition:min-width .14s ease,max-width .14s ease,padding .14s ease,color .14s ease,font-size .14s ease,opacity .12s ease,transform .12s ease; }
-    .narrative-block[data-reading-empty="true"] .narrative-marker { top:1px; right:auto; left:0; min-width:64px; max-width:120px; padding:0 9px; color:color-mix(in srgb,var(--narrative-accent) 78%,white); font-size:9px; opacity:.78; transform:none; }
-    .narrative-marker:hover,.narrative-marker:focus-visible,.narrative-block[data-inspector-open="true"] > .narrative-marker { min-width:64px; max-width:120px; padding:0 9px; color:color-mix(in srgb,var(--narrative-accent) 78%,white); font-size:9px; opacity:1; transform:translateX(0); }
+    .narrative-marker { position:absolute; z-index:11; top:calc(-2px + var(--narrative-marker-shift-y,0px)); left:calc(100% - 24px); right:auto; display:flex; align-items:center; justify-content:flex-start; width:24px; min-width:24px; max-width:24px; height:28px; padding:0; overflow:visible; border:1px solid transparent; border-radius:999px; color:transparent; background:transparent; box-shadow:none; font-size:0; font-weight:720; letter-spacing:.06em; line-height:1; text-transform:uppercase; opacity:.72; transform:none; transition:width .14s ease,min-width .14s ease,max-width .14s ease,background-color .12s ease,border-color .12s ease,box-shadow .12s ease,opacity .12s ease; }
+    .narrative-marker::before { position:absolute; top:5px; left:50%; width:7px; height:18px; border:0; border-radius:999px; background:var(--narrative-accent); box-shadow:none; content:''; transform:translateX(-50%); pointer-events:none; transition:left .14s ease,transform .14s ease,box-shadow .12s ease; }
+    .narrative-marker-label { position:absolute; z-index:1; top:0; right:8px; left:28px; display:block; width:auto; max-width:none; min-height:28px; padding:0; overflow:visible; border:0; border-radius:0; color:#ece4d9; background:transparent; box-shadow:none; font-size:11px; font-weight:650; letter-spacing:normal; line-height:26px; opacity:0; clip-path:inset(0 100% 0 0); pointer-events:none; text-overflow:clip; text-transform:none; white-space:nowrap; transition:clip-path .14s ease,opacity .12s ease; }
+    .narrative-marker-connector { position:absolute; z-index:-1; top:var(--narrative-marker-connector-top,14px); left:50%; display:none; width:1px; height:var(--narrative-marker-connector-height,0px); background:color-mix(in srgb,var(--narrative-accent) 48%,transparent); transform:translateX(-50%); pointer-events:none; }
+    .narrative-marker[data-collision-shifted="true"] > .narrative-marker-connector { display:block; }
+    .narrative-marker[data-narrative-grouped="true"] { visibility:hidden; pointer-events:none; }
+    .narrative-marker:hover,.narrative-marker:focus-visible,.narrative-block[data-inspector-open="true"] > .narrative-marker { width:132px; min-width:132px; max-width:132px; border-color:color-mix(in srgb,var(--narrative-accent) 48%,transparent); border-radius:7px; color:color-mix(in srgb,var(--narrative-accent) 82%,white); background:#202020f5; box-shadow:0 4px 14px #00000055; opacity:1; }
+    .narrative-marker:focus-visible { outline:2px solid var(--docs-highlight,#f2ce99); outline-offset:2px; }
+    .narrative-marker:hover::before,.narrative-marker:focus-visible::before,.narrative-block[data-inspector-open="true"] > .narrative-marker::before { left:8px; transform:none; box-shadow:0 0 9px color-mix(in srgb,var(--narrative-accent) 36%,transparent); }
+    .narrative-marker:hover > .narrative-marker-label,.narrative-marker:focus > .narrative-marker-label,.narrative-marker:focus-visible > .narrative-marker-label,.narrative-block[data-inspector-open="true"] > .narrative-marker > .narrative-marker-label { opacity:1; clip-path:inset(0); }
+    .narrative-block[data-reading-empty="true"] > .narrative-marker::before { display:block; }
+    .narrative-block[data-reading-empty="true"] > .narrative-marker { top:calc(-2px + var(--narrative-marker-shift-y,0px)); left:calc(100% - 24px); right:auto; width:24px; min-width:24px; max-width:24px; padding:0; color:transparent; font-size:0; opacity:.82; transform:none; }
+    .narrative-block[data-reading-empty="true"] > .narrative-marker > .narrative-marker-label { position:absolute; top:0; right:8px; left:28px; width:auto; max-width:none; min-height:28px; padding:0; overflow:visible; border:0; border-radius:0; color:#ece4d9; background:transparent; box-shadow:none; font-size:11px; font-weight:650; letter-spacing:normal; line-height:26px; opacity:0; clip-path:inset(0 100% 0 0); pointer-events:none; text-overflow:clip; text-transform:none; white-space:nowrap; }
     .narrative-meta { position:absolute; z-index:12; top:calc(100% + 4px); right:0; display:flex; align-items:baseline; flex-wrap:wrap; gap:7px; width:max-content; max-width:min(520px,calc(100vw - 32px)); min-height:0; padding:7px 9px; border:1px solid color-mix(in srgb,var(--narrative-accent) 34%,#ffffff16); border-radius:8px; color:#8e8e8e; background:#1b1b1bf5; box-shadow:0 12px 34px #00000099; font-size:11px; line-height:1.35; opacity:0; visibility:hidden; pointer-events:none; transform:translateY(-3px); transition:opacity .12s ease,transform .12s ease,visibility .12s; }
     .narrative-block[data-reading-empty="true"] .narrative-meta { top:27px; right:auto; left:0; }
     .narrative-block[data-inspector-open="true"] > .narrative-meta { opacity:1; visibility:visible; pointer-events:auto; transform:translateY(0); }
@@ -438,20 +448,38 @@
     .narrative-block[data-narrative-type="pause"][data-reading-empty="true"] > .narrative-marker:hover,.narrative-block[data-narrative-type="pause"][data-reading-empty="true"] > .narrative-marker:focus-visible,.narrative-block[data-narrative-type="pause"][data-reading-empty="true"][data-inspector-open="true"] > .narrative-marker { min-width:auto; max-width:none; padding:0 10px; transform:translate(-50%,-50%); }
     .narrative-block[data-narrative-type="pause"][data-reading-empty="true"] > .narrative-meta { top:calc(50% + 15px); right:auto; left:50%; transform:translate(-50%,-3px); }
     .narrative-block[data-narrative-type="pause"][data-reading-empty="true"][data-inspector-open="true"] > .narrative-meta { transform:translate(-50%,0); }
-    .page[data-layout="book"] .narrative-block:not(.narrative-inline):not([data-narrative-type="pause"]) > .narrative-marker { top:-2px; right:calc(0px - var(--book-margin-x,76px) - 18px); left:auto; min-width:12px; max-width:12px; opacity:.82; transform:none; }
-    .page[data-layout="book"] .narrative-block:not(.narrative-inline):not([data-narrative-type="pause"]) > .narrative-marker:hover,.page[data-layout="book"] .narrative-block:not(.narrative-inline):not([data-narrative-type="pause"]) > .narrative-marker:focus-visible,.page[data-layout="book"] .narrative-block:not(.narrative-inline):not([data-narrative-type="pause"])[data-inspector-open="true"] > .narrative-marker { min-width:64px; max-width:92px; padding:0 9px; transform:none; }
+    body:not(.reading-mode) .narrative-block[data-reading-empty="true"] { min-height:8px; margin:0 0 8px; }
+    body:not(.reading-mode) .narrative-block[data-narrative-type="pause"][data-reading-empty="true"]::before { display:none; }
+    body:not(.reading-mode) .narrative-block[data-reading-empty="true"] > .narrative-marker { top:calc(-2px + var(--narrative-marker-shift-y,0px)); display:flex; width:24px; min-width:24px; max-width:24px; height:28px; padding:0; color:transparent; background:transparent; box-shadow:none; font-size:0; opacity:.82; transform:none; }
+    body:not(.reading-mode) .narrative-block[data-narrative-type="pause"][data-reading-empty="true"] > .narrative-marker { top:calc(-2px + var(--narrative-marker-shift-y,0px)); display:flex; width:24px; min-width:24px; max-width:24px; height:28px; padding:0; color:transparent; background:transparent; box-shadow:none; font-size:0; opacity:.82; transform:none; }
+    body:not(.reading-mode) .narrative-block[data-reading-empty="true"] > .narrative-marker:hover,body:not(.reading-mode) .narrative-block[data-reading-empty="true"] > .narrative-marker:focus-visible,body:not(.reading-mode) .narrative-block[data-reading-empty="true"][data-inspector-open="true"] > .narrative-marker { width:132px; min-width:132px; max-width:132px; padding:0; border-color:color-mix(in srgb,var(--narrative-accent) 48%,transparent); border-radius:7px; color:color-mix(in srgb,var(--narrative-accent) 82%,white); background:#202020f5; box-shadow:0 4px 14px #00000055; transform:none; }
+    body:not(.reading-mode) .narrative-block[data-reading-empty="true"] > .narrative-marker::before { top:5px; left:50%; display:block; width:7px; height:18px; border:0; background:var(--narrative-accent); box-shadow:none; }
+    body:not(.reading-mode) .narrative-block[data-reading-empty="true"] > .narrative-marker:hover::before,body:not(.reading-mode) .narrative-block[data-reading-empty="true"] > .narrative-marker:focus-visible::before,body:not(.reading-mode) .narrative-block[data-reading-empty="true"][data-inspector-open="true"] > .narrative-marker::before { left:8px; transform:none; box-shadow:0 0 9px color-mix(in srgb,var(--narrative-accent) 36%,transparent); }
+    body:not(.reading-mode) .narrative-block[data-reading-empty="true"] > .narrative-marker:hover > .narrative-marker-label,body:not(.reading-mode) .narrative-block[data-reading-empty="true"] > .narrative-marker:focus-visible > .narrative-marker-label,body:not(.reading-mode) .narrative-block[data-reading-empty="true"][data-inspector-open="true"] > .narrative-marker > .narrative-marker-label { opacity:1; clip-path:inset(0); }
+    .page[data-layout="canvas"] .narrative-block[data-reading-empty="true"] > .narrative-marker { left:calc(100% + var(--narrative-marker-gutter,54px) - 24px); right:auto; }
+    .page[data-layout="book"] .narrative-block[data-reading-empty="true"] > .narrative-marker { left:calc(100% + var(--book-margin-x,76px) + 18px); right:auto; }
+    .page[data-layout="canvas"] .narrative-block:not(.narrative-inline) > .narrative-marker { left:calc(100% + var(--narrative-marker-gutter,54px) - 24px); right:auto; }
+    .page[data-layout="book"] .narrative-block:not(.narrative-inline) > .narrative-marker { top:calc(-2px + var(--narrative-marker-shift-y,0px)); left:calc(100% + var(--book-margin-x,76px) + 18px); right:auto; opacity:.82; }
     .page[data-layout="book"] .narrative-block:not(.narrative-inline):not([data-narrative-type="pause"]) > .narrative-meta { right:calc(0px - var(--book-margin-x,76px) - 18px); left:auto; }
-    .sequence-rail-layer { position:absolute; z-index:5; inset:0; overflow:visible; pointer-events:none; }
-    .sequence-rail { --sequence-color:#0c8ce9; position:absolute; width:2px; min-height:18px; padding:0; border:0; border-radius:999px; color:inherit; background:color-mix(in srgb,var(--sequence-color) 58%,transparent); box-shadow:0 0 0 1px color-mix(in srgb,var(--sequence-color) 10%,transparent); opacity:.72; pointer-events:auto; cursor:pointer; }
-    .sequence-rail::before,.sequence-rail::after { position:absolute; left:50%; width:6px; height:6px; border:1px solid color-mix(in srgb,var(--sequence-color) 72%,white); border-radius:50%; background:var(--paper); content:''; transform:translate(-50%,-50%); }
-    .sequence-rail::after { top:100%; }
-    .sequence-rail-label { position:absolute; top:8px; left:7px; display:block; max-width:14px; max-height:calc(100% - 16px); overflow:hidden; color:color-mix(in srgb,var(--sequence-color) 62%,white); font-size:8px; font-weight:720; letter-spacing:.08em; line-height:1; text-overflow:ellipsis; text-transform:uppercase; white-space:nowrap; writing-mode:vertical-rl; }
-    .sequence-rail[data-active="true"] { background:var(--sequence-color); box-shadow:0 0 12px color-mix(in srgb,var(--sequence-color) 32%,transparent); opacity:.94; }
-    .sequence-rail:hover,.sequence-rail:focus-visible { width:4px; background:var(--sequence-color); box-shadow:0 0 14px color-mix(in srgb,var(--sequence-color) 42%,transparent); opacity:1; outline:none; }
-    .sequence-rail:hover .sequence-rail-label,.sequence-rail:focus-visible .sequence-rail-label { color:color-mix(in srgb,var(--sequence-color) 42%,white); }
-    .sequence-rail[data-compact="true"] .sequence-rail-label { display:none; }
-    .sequence-rail[data-placement="canvas-margin"] { box-shadow:0 0 0 1px color-mix(in srgb,var(--sequence-color) 18%,transparent),0 0 10px #00000044; }
-    .sequence-rail[data-tight-margin="true"] .sequence-rail-label { display:none; }
+    .sequence-rail-layer { position:absolute; z-index:9; inset:0; overflow:visible; pointer-events:none; }
+    .narrative-marker-group { position:absolute; z-index:9; pointer-events:auto; }
+    .narrative-marker-group > summary { display:grid; place-items:center; width:28px; height:28px; border:1px solid color-mix(in srgb,var(--narrative-accent) 50%,transparent); border-radius:999px; color:color-mix(in srgb,var(--narrative-accent) 82%,white); background:#1d1d1df2; box-shadow:none; cursor:pointer; font-size:10px; font-weight:700; list-style:none; }
+    .narrative-marker-group > summary::-webkit-details-marker { display:none; }
+    .narrative-marker-group[open] > summary,.narrative-marker-group > summary:focus-visible { outline:2px solid var(--docs-highlight,#f2ce99); outline-offset:2px; }
+    .narrative-marker-group-menu { position:absolute; top:0; right:calc(100% + 8px); display:grid; gap:3px; width:min(300px,calc(100vw - 36px)); max-height:min(320px,60vh); padding:6px; overflow:auto; border:1px solid #ffffff24; border-radius:8px; background:#1b1b1bf5; box-shadow:0 12px 34px #00000099; }
+    .narrative-marker-group:not([open]) > .narrative-marker-group-menu { display:none; }
+    .narrative-marker-group-item { position:relative; min-height:32px; padding:6px 8px 6px 20px; overflow:hidden; border-radius:5px; color:#d7d7d7; background:transparent; text-align:left; text-overflow:ellipsis; white-space:nowrap; }
+    .narrative-marker-group-item::before { position:absolute; top:50%; left:8px; width:6px; height:16px; border-radius:999px; background:var(--narrative-accent,#8791a1); content:''; transform:translateY(-50%); }
+    .narrative-marker-group-item:hover,.narrative-marker-group-item:focus-visible { color:var(--docs-highlight,#f2ce99); background:#ffffff0d; }
+    .sequence-rail { --sequence-color:#0c8ce9; position:absolute; width:18px; min-height:18px; padding:0; border:0; border-radius:999px; color:inherit; background:transparent; opacity:.72; pointer-events:auto; cursor:pointer; }
+    .sequence-rail::before { position:absolute; top:0; left:50%; width:2px; height:100%; border:0; border-radius:999px; background:color-mix(in srgb,var(--sequence-color) 58%,transparent); content:''; transform:translateX(-50%); }
+    .sequence-rail::after { position:absolute; top:100%; left:50%; width:6px; height:6px; border:1px solid color-mix(in srgb,var(--sequence-color) 72%,white); border-radius:50%; background:var(--paper); content:''; transform:translate(-50%,-50%); }
+    .sequence-rail-label { position:absolute; top:5px; right:calc(100% + 2px); left:auto; display:block; width:max-content; max-width:min(220px,max(34px,calc(var(--canvas-margin-x,76px) - 12px))); padding:5px 7px; overflow:hidden; border:1px solid #ffffff20; border-radius:5px; color:#d6d6d6; background:#202020f5; box-shadow:0 5px 16px #00000066; font-size:10px; font-weight:600; letter-spacing:0; line-height:1.25; opacity:0; pointer-events:none; text-align:right; text-transform:none; visibility:hidden; white-space:normal; overflow-wrap:anywhere; transition:opacity .12s ease,visibility .12s ease; }
+    .sequence-rail[data-active="true"] { opacity:.94; }
+    .sequence-rail:hover,.sequence-rail:focus-visible { opacity:1; outline:none; }
+    .sequence-rail:hover::before,.sequence-rail:focus-visible::before,.sequence-rail[data-active="true"]::before { background:var(--sequence-color); box-shadow:0 0 12px color-mix(in srgb,var(--sequence-color) 32%,transparent); }
+    .sequence-rail:hover .sequence-rail-label,.sequence-rail:focus-visible .sequence-rail-label { opacity:1; visibility:visible; }
+    .sequence-rail[data-placement="canvas-margin"]::before { box-shadow:0 0 10px #00000044; }
     .narrative-kind { color:var(--narrative-accent); font-size:9px; font-weight:720; letter-spacing:.09em; text-transform:uppercase; }
     .narrative-delete { min-height:22px; margin-left:auto; padding:0 7px; border:1px solid #ffffff12; border-radius:5px; color:#9f9f9f; background:transparent; font-size:10px; }
     .narrative-delete:hover,.narrative-delete:focus-visible { border-color:#d76d6d55; color:#efaaaa; background:#d76d6d10; }
@@ -517,13 +545,22 @@
     body.reading-mode .authoring-decoration { display:none!important; }
     body.reading-mode .page[data-narrative-profile="prose"] .narrative-block[data-narrative-type="dialogue"]:not(.narrative-inline) > .narrative-text:not(:empty)::before { content:'— '; }
     body.reading-mode .narrative-block[data-canonical-visible="false"] { display:none!important; }
-    body.reading-mode .narrative-block[data-narrative-type="choice"] > .narrative-choice-prompt,body.reading-mode .narrative-block[data-narrative-type="choice"] > .narrative-choice-options { display:inline; }
-    .measuring-reading .narrative-block[data-choice-prompt-empty="true"] > .narrative-choice-prompt,body.reading-mode .narrative-block[data-choice-prompt-empty="true"] > .narrative-choice-prompt,body.reading-mode .narrative-block[data-choice-prompt-empty="true"] > .narrative-reading-label { display:none!important; }
-    body.reading-mode .narrative-block[data-narrative-type="choice"] .narrative-choice-option { display:none; padding:0; }
-    body.reading-mode .narrative-block[data-narrative-type="choice"] .narrative-choice-option[data-canonical="true"] { display:inline; }
-    body.reading-mode .narrative-block[data-narrative-type="choice"] .narrative-choice-option[data-canonical="true"]::before { position:static; content:' — '; }
-    body.reading-mode .narrative-block[data-choice-prompt-empty="true"] .narrative-choice-option[data-canonical="true"]::before { content:none; }
-    body.reading-mode .narrative-block[data-narrative-type="choice"] .narrative-choice-text { display:inline; color:#dadada; }
+    body.reading-mode .narrative-block[data-narrative-type="choice"] { display:none!important; }
+    body.canonical-writing-mode .narrative-block[data-canonical-visible="false"]:not([data-narrative-type="choice"]) { display:none!important; }
+    body.canonical-writing-mode .narrative-block[data-narrative-type="choice"] { display:block!important; height:10px; min-height:10px; margin:0; padding:0; overflow:visible; }
+    body.canonical-writing-mode .narrative-block[data-narrative-type="choice"] > .narrative-marker { top:calc(-7px + var(--narrative-marker-shift-y,0px)); z-index:10; }
+    body.canonical-writing-mode .narrative-block[data-narrative-type="choice"] > .narrative-choice-prompt,
+    body.canonical-writing-mode .narrative-block[data-narrative-type="choice"] > .narrative-choice-options,
+    body.canonical-writing-mode .narrative-block[data-narrative-type="choice"] > .narrative-choice-add,
+    body.canonical-writing-mode .narrative-block[data-narrative-type="choice"] > .narrative-reading-label { display:none!important; }
+    body.canonical-writing-mode .narrative-block[data-narrative-type="choice"][data-canonical-editing="true"] { height:auto!important; min-height:0!important; margin:0 0 8px!important; padding:0!important; overflow:visible; }
+    body.canonical-writing-mode .narrative-block[data-narrative-type="choice"][data-canonical-editing="true"] > .narrative-choice-prompt { display:block!important; }
+    body.canonical-writing-mode .narrative-block[data-narrative-type="choice"][data-canonical-editing="true"] > .narrative-choice-options { display:grid!important; }
+    body.canonical-writing-mode .narrative-block[data-narrative-type="choice"][data-canonical-editing="true"] > .narrative-choice-add { display:block!important; }
+    body.canonical-writing-mode .narrative-reading-label { display:none!important; }
+    body.canonical-writing-mode .narrative-block[data-narrative-type="variation"] > .narrative-variation-tabs { display:none!important; }
+    body.canonical-writing-mode .narrative-block[data-narrative-type="variation"] > .narrative-variation-version[data-reading-active="false"] { display:none!important; }
+    body.canonical-writing-mode .narrative-block[data-narrative-type="variation"] > .narrative-variation-version[data-reading-active="true"] { display:block; }
     body.reading-mode .narrative-inline { padding:0; background:transparent; }
     body.reading-mode .toolbar > button,body.reading-mode .toolbar > .tool-separator,body.reading-mode .toolbar > .page-settings { display:none; }
     body.reading-mode .doc-title,body.reading-mode .doc-subtitle,body.reading-mode .content { cursor:default; }
@@ -838,6 +875,7 @@
     .placeholder { color:#747474; }
     .bottom-status { position:fixed; right:20px; bottom:16px; z-index:2; display:flex; align-items:center; gap:9px; }
     .word-count { padding:8px 10px; border:1px solid var(--line); border-radius:8px; color:#a6a6a6; background:#1d1d1deF; font-size:11px; backdrop-filter:blur(12px); }
+    body[data-work-area="writing"].writing-inspector-open .bottom-status { right:320px; }
     .publish { min-height:37px; padding:0 14px; border:1px solid #0c8ce966; border-radius:8px; color:#f6f6f6; background:#0875c5; box-shadow:0 5px 24px #0c8ce944; font-weight:650; }
     .publish:hover { background:#0a82d8; }
     .slash-menu { position:fixed; z-index:5; display:none; width:300px; max-height:min(360px,calc(100vh - 24px)); overflow:auto; padding:7px; border:1px solid #ffffff19; border-radius:12px; background:#242424; box-shadow:0 18px 55px #00000099; }
@@ -1012,19 +1050,50 @@
     .narrative-glossary-view { overflow:auto; padding:16px; border:1px solid var(--line); border-radius:8px; background:#111111; }
     .narrative-glossary-view .localization-glossary { overflow:visible; }
     .writing-inspector { grid-column:3; grid-row:2; min-width:0; min-height:0; overflow:auto; display:flex; flex-direction:column; align-items:stretch; gap:16px; padding:18px; border-left:1px solid var(--line); background:#1b1b1b; }
+    body[data-work-area="writing"] .writing-inspector,body[data-work-area="writing"] .editor-area,body[data-work-area="writing"] .sidebar-documents,body[data-work-area="writing"] .narrative-marker-group-menu { scrollbar-color:#454545 #191919; scrollbar-width:thin; }
+    body[data-work-area="writing"] .writing-inspector::-webkit-scrollbar,body[data-work-area="writing"] .editor-area::-webkit-scrollbar,body[data-work-area="writing"] .sidebar-documents::-webkit-scrollbar,body[data-work-area="writing"] .narrative-marker-group-menu::-webkit-scrollbar { width:9px; height:9px; }
+    body[data-work-area="writing"] .writing-inspector::-webkit-scrollbar-track,body[data-work-area="writing"] .editor-area::-webkit-scrollbar-track,body[data-work-area="writing"] .sidebar-documents::-webkit-scrollbar-track,body[data-work-area="writing"] .narrative-marker-group-menu::-webkit-scrollbar-track { background:#191919; }
+    body[data-work-area="writing"] .writing-inspector::-webkit-scrollbar-thumb,body[data-work-area="writing"] .editor-area::-webkit-scrollbar-thumb,body[data-work-area="writing"] .sidebar-documents::-webkit-scrollbar-thumb,body[data-work-area="writing"] .narrative-marker-group-menu::-webkit-scrollbar-thumb { min-height:32px; border:2px solid #191919; border-radius:999px; background:#454545; }
+    body[data-work-area="writing"] .writing-inspector::-webkit-scrollbar-thumb:hover,body[data-work-area="writing"] .editor-area::-webkit-scrollbar-thumb:hover,body[data-work-area="writing"] .sidebar-documents::-webkit-scrollbar-thumb:hover,body[data-work-area="writing"] .narrative-marker-group-menu::-webkit-scrollbar-thumb:hover { background:#5a5a5a; }
     .writing-inspector[hidden] { display:none!important; }
     body[data-work-area="writing"].writing-inspector-open .app { grid-template-columns:252px minmax(0,1fr) 300px; }
     body[data-work-area="writing"].focus-mode.writing-inspector-open .app { grid-template-columns:minmax(0,1fr) 300px; }
     body.focus-mode .writing-inspector { grid-column:2; }
     .writing-inspector header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+    #writing-inspector-close { display:grid; place-items:center; width:30px; min-height:30px; padding:0; border-color:transparent; border-radius:50%; color:#8e8e8e; background:transparent; font-size:18px; line-height:1; }
+    #writing-inspector-close:hover,#writing-inspector-close:focus-visible { color:#dedede; background:#ffffff0c; }
     .writing-inspector h2 { font-size:15px; margin:0; }
     .writing-inspector button { min-height:34px; padding:6px 10px; border:1px solid #ffffff18; border-radius:6px; color:#bebebe; background:#ffffff05; }
     #writing-inspector-delete { color:#e5a5a5; margin-top:auto; }
-    #writing-inspector-fields,#writing-inspector-fields details { display:grid; gap:14px; }
-    #writing-inspector-fields details { margin-top:8px; }
+    #writing-inspector-fields { display:flex; flex-direction:column; gap:10px; }
+    #writing-inspector-fields details[data-inspector-item] { display:block; margin:0; overflow:hidden; border-radius:8px; background:#202020; }
+    #writing-inspector-fields details[data-inspector-item] > summary { position:relative; display:flex; align-items:center; gap:8px; min-height:40px; padding:8px 30px 8px 11px; color:#c9c9c9; list-style:none; cursor:pointer; }
+    #writing-inspector-fields details[data-inspector-item] > summary::-webkit-details-marker { display:none; }
+    #writing-inspector-fields details[data-inspector-item] > summary::after { position:absolute; right:12px; color:#858585; content:'⌄'; transition:transform .16s ease; }
+    #writing-inspector-fields details[data-inspector-item][open] > summary { color:#f2ce99; }
+    #writing-inspector-fields details[data-inspector-item][open] > summary::after { transform:rotate(180deg); }
+    .writing-inspector-collection-title { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .writing-inspector-canonical-badge { flex:0 0 auto; padding:2px 6px; border-radius:999px; color:#afd1b8; background:#72b98c18; font-size:9px; line-height:1.3; }
+    .writing-inspector-canonical-badge[hidden] { display:none; }
+    .writing-inspector-collection-content { display:grid; gap:11px; padding:2px 11px 12px; }
     #writing-inspector-fields label { display:grid; gap:6px; font-size:11px; line-height:1.5; color:#9b9b9b; }
     #writing-inspector-fields input,#writing-inspector-fields select { width:100%; min-width:0; min-height:36px; padding:6px 9px; border:1px solid #ffffff19; border-radius:6px; background:#141414; color:#dedede; }
     #writing-inspector-fields summary { color:#848484; cursor:pointer; font-size:11px; }
+    .writing-inspector-narrative-heading { display:grid; gap:4px; }
+    .writing-inspector-narrative-heading strong { color:#c2c2c2; font-size:11px; font-weight:650; }
+    .writing-inspector-narrative-heading small { color:#898989; font-size:11px; line-height:1.5; }
+    .writing-inspector-narrative-note { color:#898989; font-size:11px; line-height:1.5; }
+    .writing-inspector-narrative-field { display:grid; gap:6px; color:#a6a6a6; font-size:11px; line-height:1.45; }
+    .writing-inspector-narrative-editor { min-width:0; min-height:36px; padding:7px 9px; border:1px solid #ffffff19; border-radius:6px; outline:none; color:#dedede; background:#141414; white-space:pre-wrap; overflow-wrap:anywhere; }
+    .writing-inspector-narrative-editor[contenteditable="true"]:focus,.writing-inspector-narrative-editor:focus { border-color:#d6ad76aa; }
+    .writing-inspector-narrative-editor[contenteditable="true"]:empty::before { color:#777; content:attr(data-placeholder); pointer-events:none; }
+    .writing-inspector-narrative-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+    .writing-inspector button.writing-inspector-narrative-action { min-height:30px; padding:5px 8px; font-size:11px; }
+    .writing-inspector button.writing-inspector-narrative-action[aria-pressed="true"] { color:#afd1b8; border-color:#72b98c30; background:#72b98c12; }
+    .writing-inspector button.writing-inspector-narrative-action:disabled { opacity:.55; }
+    .writing-inspector button.writing-inspector-narrative-remove { min-height:26px; margin-left:auto; padding:3px 6px; border-color:transparent; color:#c98989; background:transparent; font-size:10px; }
+    .writing-inspector button.writing-inspector-narrative-remove:hover:not(:disabled) { border-color:#c9898930; color:#e0a0a0; background:#c9898910; }
+    .writing-inspector button.writing-inspector-canonical-action { border-color:transparent; color:#a9cdb6; background:transparent; }
     body.writing-inspector-open .narrative-block > .narrative-meta { display:none!important; }
     @container production-panel (max-width:720px) {
       body[data-work-area] .narrative-localization { padding:10px; }
@@ -1217,7 +1286,7 @@
     .page[data-custom-intro-spacing] .content>:first-child,
     .page[data-custom-intro-spacing] .content>.book-page-content:first-child>:first-child { margin-top:0; }
     @media(min-width:801px) {
-      body.focus-mode:is(.zen-sidebar-open,.zen-sidebar-pinned):not(.zen-sidebar-dismissed) { --zen-sidebar-space:252px; }
+      body.focus-mode:is(.zen-sidebar-open,.zen-sidebar-pinned):not(.zen-sidebar-dismissed) { --zen-sidebar-space:var(--writing-sidebar-width,252px); }
     }
     @media(max-width:800px) {
       .topbar .work-area-switcher button { gap:4px; padding-inline:6px; }
@@ -1303,6 +1372,7 @@
     @property --library-progress { syntax:"<number>"; inherits:true; initial-value:0; }
     body { --library-progress:0; }
     .project-library-drawer { transform:translateX(calc(100% * (1 - var(--library-progress)))); }
+    @property --writing-sidebar-progress { syntax:"<number>"; inherits:true; initial-value:1; }
     /* Reserve space only below the header; never shorten the header itself. */
     .app > .topbar { position:fixed; top:var(--mobile-visual-offset,0px); left:0; right:0; height:var(--topbar-height); }
     .project-library-open[aria-expanded="true"],.project-library-open:hover,.project-library-open:focus-visible { background:#292929; border-color:#ffffff24; color:#d0d0d0; box-shadow:none; }
@@ -1714,6 +1784,7 @@
       <div class="document-context-menu" id="document-context-menu" role="menu" aria-label="Ações do documento" hidden><button type="button" id="context-favorite-document" role="menuitem"><span aria-hidden="true">★</span>Adicionar aos favoritos</button><button type="button" id="context-archive-document" role="menuitem"><span aria-hidden="true">▱</span>Arquivar documento</button><button type="button" id="context-trash-document" role="menuitem"><span aria-hidden="true">×</span>Mover para a lixeira</button></div>
       <div class="folder-context-menu" id="folder-context-menu" role="menu" aria-label="Ações da pasta" hidden><button type="button" id="folder-context-rename" role="menuitem"><span aria-hidden="true">✎</span>Configurar biblioteca</button><button type="button" id="folder-context-delete" role="menuitem"><span aria-hidden="true">×</span>Excluir pasta</button></div>
       <div class="sidebar-spacer"></div>
+      <button class="writing-sidebar-resizer" id="writing-sidebar-resizer" type="button" role="separator" aria-orientation="vertical" aria-label="Redimensionar navegação" aria-valuemin="190" aria-valuemax="360" aria-valuenow="252" tabindex="0"></button>
     </aside>
     <button class="zen-sidebar-toggle" id="zen-sidebar-toggle" type="button" aria-label="Abrir navegação" aria-expanded="false" aria-controls="sidebar">›</button>
     <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
@@ -1868,7 +1939,7 @@
   <script src="narrative-html.js"></script>
   <script src="narrative-package.js"></script>
   <script src="heartspace-showcase.js"></script>
-  <script src="production-workspaces.js"></script>
+  <script src="production-workspaces.js?v=writing-refinement-2"></script>
   <script src="document-ambience.js"></script>
   <script src="story-planning-map.js"></script>
   <script src="sequence-map.js"></script>
@@ -3102,6 +3173,8 @@
         const canvasLayout = documentPage.dataset.layout === 'canvas';
         const canvasMarginRight = canvasLayout ? Math.max(0, parseFloat(getComputedStyle(documentPage).paddingRight) || 0) : 0;
         const canvasRailInset = Math.min(14, Math.max(6, canvasMarginRight / 3));
+        if (canvasLayout) documentPage.style.setProperty('--narrative-marker-gutter', `${canvasRailInset + 40}px`);
+        else documentPage.style.removeProperty('--narrative-marker-gutter');
         const segments = [];
         blocks.forEach(block => {
           const sequenceId = block.dataset.narrativeSequenceId || record.narrativeSequences?.[0]?.id || '';
@@ -3308,9 +3381,36 @@
             marker.dataset.narrativeInspectorToggle = 'true';
             block.prepend(marker);
           }
-          marker.textContent = narrativeTypeLabel(type);
-          marker.setAttribute('aria-label', `Editar dados de ${narrativeTypeLabel(type).toLocaleLowerCase('pt-BR')}`);
+          const markerLabelText = narrativeTypeLabel(type);
+          let markerLabel = marker.querySelector(':scope > .narrative-marker-label');
+          if (!markerLabel) {
+            marker.replaceChildren();
+            markerLabel = document.createElement('span');
+            markerLabel.className = 'narrative-marker-label';
+            marker.append(markerLabel);
+          }
+          if (markerLabel.textContent !== markerLabelText) markerLabel.textContent = markerLabelText;
+          let markerConnector = marker.querySelector(':scope > .narrative-marker-connector');
+          if (!markerConnector) {
+            markerConnector = document.createElement('span');
+            markerConnector.className = 'narrative-marker-connector';
+            markerConnector.setAttribute('aria-hidden','true');
+            marker.append(markerConnector);
+          }
+          marker.setAttribute('aria-label', `Editar dados de ${markerLabelText.toLocaleLowerCase('pt-BR')}`);
           marker.setAttribute('aria-expanded', String(block.dataset.inspectorOpen === 'true'));
+          if (type === 'choice' && !marker.dataset.canonicalContextBound) {
+            marker.dataset.canonicalContextBound = 'true';
+            marker.addEventListener('click', event => {
+              if (!document.body.classList.contains('canonical-writing-mode')) return;
+              event.preventDefault(); event.stopImmediatePropagation();
+              const inspectorPanel = document.querySelector('#writing-inspector');
+              const willOpen = Boolean(inspectorPanel?.hidden) || block.dataset.inspectorOpen !== 'true';
+              closeNarrativeInspectors(willOpen ? block : null);
+              if (willOpen) productionWorkspace?.inspect(block);
+              else productionWorkspace?.closeInspector();
+            });
+          }
           const meta = block.querySelector(':scope > .narrative-meta');
           meta?.classList.add('authoring-decoration');
           if (meta && !meta.querySelector('[data-delete-narrative]')) {
@@ -3420,7 +3520,7 @@
         documentViewMode = mode === 'reading' ? 'reading' : 'writing';
         documentViewModeControl.value = documentViewMode;
         document.body.classList.toggle('reading-mode', documentViewMode === 'reading');
-        applyCanonicalReadingPath();
+        syncCanonicalWritingProjection();
         applyDocumentEditingState();
         if (documentViewMode === 'reading') {
           if (editor.contains(document.activeElement) || document.activeElement === title || document.activeElement === subtitle) document.activeElement.blur();
@@ -3705,6 +3805,16 @@
         scheduleBookPagination();
       });
       editor.addEventListener('focusout', event => {
+        const block = event.target.closest?.('.narrative-block[data-canonical-editing="true"]');
+        if (!block) return;
+        queueMicrotask(() => {
+          if (!block.contains(document.activeElement)) {
+            delete block.dataset.canonicalEditing;
+            scheduleBookPagination();
+          }
+        });
+      });
+      editor.addEventListener('focusout', event => {
         const characterField = event.target.closest?.('.narrative-character');
         if (characterField) {
           bindNarrativeCharacter(characterField.closest('.narrative-block'));
@@ -3778,8 +3888,9 @@
         HeartspaceDocsBookPagination.canonicalize(snapshot);
         snapshot.querySelectorAll('[data-page-break="true"]').forEach(pageBreak => pageBreak.remove());
         snapshot.querySelectorAll('.authoring-decoration,.narrative-block[data-reading-empty="true"]').forEach(element => element.remove());
+        snapshot.querySelectorAll('.narrative-block[data-narrative-type="choice"],.narrative-block[data-canonical-visible="false"]').forEach(block => block.remove());
         snapshot.querySelectorAll('.narrative-variation-version').forEach(version => {
-          const visible = documentViewMode === 'reading' && version.hasAttribute('data-reading-active') ? version.dataset.readingActive === 'true' : version.dataset.active === 'true';
+          const visible = (documentViewMode === 'reading' || document.body.classList.contains('canonical-writing-mode')) && version.hasAttribute('data-reading-active') ? version.dataset.readingActive === 'true' : version.dataset.active === 'true';
           if (!visible) version.remove();
         });
         if (documentPage.dataset.narrativeProfile === 'prose') snapshot.querySelectorAll('.narrative-reading-label').forEach(label => label.remove());
@@ -3792,6 +3903,7 @@
       const serializeEditorBody = () => {
         const snapshot = editor.cloneNode(true);
         HeartspaceDocsBookPagination.canonicalize(snapshot,{flow:documentPage.dataset.layout==='book'});
+        snapshot.querySelectorAll('[data-canonical-editing]').forEach(block => delete block.dataset.canonicalEditing);
         snapshot.querySelectorAll('[data-writing-editable="true"]').forEach(element => {
           element.contentEditable = 'true';
           delete element.dataset.writingEditable;
@@ -4114,15 +4226,68 @@
       });
       document.querySelector('#sidebar-backdrop').addEventListener('click', closeMobileSidebar);
       const zenSidebarToggle = document.querySelector('#zen-sidebar-toggle');
+      const sidebar = document.querySelector('#sidebar');
+      const sidebarResizer = document.querySelector('#writing-sidebar-resizer');
+      const writingLayoutKey = 'heartspace.docs.writing-layout.v1';
+      let writingSidebarWidth = Math.max(190, Math.min(360, Math.round(sidebar.getBoundingClientRect().width || 252)));
+      try {
+        const savedLayout = JSON.parse(window.localStorage.getItem(writingLayoutKey) || '{}');
+        if (Number.isFinite(savedLayout.sidebarWidth)) writingSidebarWidth = Math.max(190,Math.min(360,savedLayout.sidebarWidth));
+      } catch (_) { /* The initial layout remains usable without stored preferences. */ }
+      document.documentElement.style.setProperty('--writing-sidebar-width',`${writingSidebarWidth}px`);
+      const syncSidebarResizer = () => {
+        sidebarResizer.setAttribute('aria-valuenow',String(writingSidebarWidth));
+        sidebarResizer.setAttribute('aria-valuetext',`${writingSidebarWidth} pixels para a navegação`);
+      };
+      syncSidebarResizer();
+      let sidebarResize = null;
+      sidebarResizer.addEventListener('pointerdown',event => {
+        if (document.body.dataset.workArea !== 'writing' || document.body.classList.contains('writing-sidebar-collapsed') || document.body.classList.contains('focus-mode') || event.button !== 0) return;
+        event.preventDefault(); sidebarResize = {x:event.clientX,width:writingSidebarWidth};
+        sidebarResizer.dataset.resizing = 'true'; sidebarResizer.setPointerCapture?.(event.pointerId);
+      });
+      sidebarResizer.addEventListener('pointermove',event => {
+        if (!sidebarResize) return;
+        writingSidebarWidth = Math.max(190,Math.min(360,Math.round(sidebarResize.width + event.clientX - sidebarResize.x)));
+        document.documentElement.style.setProperty('--writing-sidebar-width',`${writingSidebarWidth}px`);
+        syncSidebarResizer();
+      });
+      const finishSidebarResize = () => {
+        if (!sidebarResize) return;
+        sidebarResize = null; delete sidebarResizer.dataset.resizing;
+        try { const saved = JSON.parse(window.localStorage.getItem(writingLayoutKey) || '{}'); window.localStorage.setItem(writingLayoutKey,JSON.stringify({...saved,sidebarWidth:writingSidebarWidth})); } catch (_) { /* Optional workspace preference. */ }
+      };
+      sidebarResizer.addEventListener('pointerup',finishSidebarResize); sidebarResizer.addEventListener('pointercancel',finishSidebarResize);
+      sidebarResizer.addEventListener('keydown',event => {
+        if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+        event.preventDefault(); const step = event.shiftKey ? 48 : 16;
+        writingSidebarWidth = event.key === 'Home' ? 190 : event.key === 'End' ? 360 : Math.max(190,Math.min(360,writingSidebarWidth + (event.key === 'ArrowLeft' ? -step : step)));
+        document.documentElement.style.setProperty('--writing-sidebar-width',`${writingSidebarWidth}px`); syncSidebarResizer();
+        try { const saved = JSON.parse(window.localStorage.getItem(writingLayoutKey) || '{}'); window.localStorage.setItem(writingLayoutKey,JSON.stringify({...saved,sidebarWidth:writingSidebarWidth})); } catch (_) { /* Optional workspace preference. */ }
+      });
       const syncZenSidebarToggle = () => {
-        const open = document.body.classList.contains('zen-sidebar-open') || document.body.classList.contains('zen-sidebar-pinned');
-        zenSidebarToggle.textContent = open ? '‹' : '›';
+        const writing = document.body.dataset.workArea === 'writing';
+        const focusOpen = document.body.classList.contains('zen-sidebar-open') || document.body.classList.contains('zen-sidebar-pinned');
+        const collapsed = writing && !document.body.classList.contains('focus-mode') && document.body.classList.contains('writing-sidebar-collapsed');
+        const open = writing && !document.body.classList.contains('focus-mode') ? !collapsed : focusOpen;
+        if (writing && !document.body.classList.contains('focus-mode')) {
+          sidebar.inert = collapsed;
+          sidebar.setAttribute('aria-hidden', String(collapsed));
+        } else {
+          sidebar.inert = false;
+          sidebar.removeAttribute('aria-hidden');
+        }
         zenSidebarToggle.setAttribute('aria-expanded', String(open));
         zenSidebarToggle.setAttribute('aria-label', open ? 'Fechar navegação' : 'Abrir navegação');
         zenSidebarToggle.title = open ? 'Fechar navegação' : 'Abrir navegação';
       };
       zenSidebarToggle.addEventListener('click', () => {
         if (mobileViewport.matches) return;
+        if (document.body.dataset.workArea === 'writing' && !document.body.classList.contains('focus-mode')) {
+          document.body.classList.toggle('writing-sidebar-collapsed');
+          syncZenSidebarToggle();
+          return;
+        }
         const open = !(document.body.classList.contains('zen-sidebar-open') || document.body.classList.contains('zen-sidebar-pinned'));
         document.body.classList.toggle('zen-sidebar-open', open);
         document.body.classList.toggle('zen-sidebar-pinned', open);
@@ -4457,7 +4622,8 @@
         }
         record.narrativeSequences = sequences;
         if (!sequences.some(sequence => sequence.id === record.activeNarrativeSequenceId)) record.activeNarrativeSequenceId = sequences[0]?.id || '';
-        record.narrativeEventId = sequences[0]?.id || '';
+        const entrySequenceId = normalizedNarrativeSequenceId(record.narrativeEventId);
+        record.narrativeEventId = sequences.some(sequence => sequence.id === entrySequenceId) ? entrySequenceId : sequences[0]?.id || '';
         const fallbackId = sequences[0]?.id || '';
         if (root && fallbackId) root.querySelectorAll('.narrative-block').forEach(block => {
           if (!normalizedNarrativeSequenceId(block.dataset.narrativeSequenceId)) block.dataset.narrativeSequenceId = fallbackId;
@@ -4616,7 +4782,7 @@
         const sequence = activeNarrativeSequence(record, editor, true);
         return collectNarrativeNodesFromRoot(editor, true, sequence?.id || '');
       };
-      const applyCanonicalReadingPath = (root=editor,record=documents.find(item=>item.id===activeDocumentId),reading=documentViewMode==='reading') => {
+      const applyCanonicalReadingPath = (root=editor,record=documents.find(item=>item.id===activeDocumentId),reading=documentViewMode==='reading'||document.body.classList.contains('canonical-writing-mode')) => {
         const blocks = [...root.querySelectorAll('.narrative-block')];
         root.querySelectorAll('[data-reading-active]').forEach(version => delete version.dataset.readingActive);
         if (!reading) {
@@ -4629,7 +4795,14 @@
         const knownIds = new Set(sequences.map(sequence => sequence.id));
         const startId = knownIds.has(record.narrativeEventId) ? record.narrativeEventId : sequences[0]?.id || '';
         if (!startId) {
-          blocks.forEach(block => { block.dataset.canonicalVisible = 'true'; });
+          blocks.forEach(block => {
+            block.dataset.canonicalVisible = 'true';
+            if (block.dataset.narrativeType === 'variation') {
+              const versions = [...block.querySelectorAll(':scope > .narrative-variation-version')];
+              const selected = versions.find(version => version.dataset.defaultVersion === 'true') || versions[0];
+              versions.forEach(version => { version.dataset.readingActive = String(version === selected); });
+            }
+          });
           return;
         }
         const nodes = collectNarrativeNodesFromRoot(root, false, startId).map(item => item.node);
@@ -4659,6 +4832,13 @@
             versions.forEach(version => { version.dataset.readingActive = String(version.dataset.variationVersionId === selected); });
           }
         });
+      };
+      const syncCanonicalWritingProjection = area => {
+        const writingProjection = (area || document.body.dataset.workArea) === 'writing' && documentViewMode === 'writing';
+        document.body.classList.toggle('canonical-writing-mode',writingProjection);
+        applyCanonicalReadingPath(editor,documents.find(item=>item.id===activeDocumentId),documentViewMode === 'reading' || writingProjection);
+        scheduleBookPagination?.();
+        updateCount?.();
       };
       const localizationLocaleCatalog = [
         ['pt-BR','Português (Brasil)'], ['en-US','English (US)'], ['en-GB','English (UK)'], ['es-ES','Español'], ['es-MX','Español (México)'],
@@ -7699,12 +7879,14 @@
             if (replacement) { delete narrativeRulesOption.dataset.defaultVersion; replacement.dataset.defaultVersion = 'true'; }
           }
           refreshNarrativeVariation(block);
+          applyCanonicalReadingPath();
           commitNarrativeMutation(mutation);
           narrativeRulesDialog.close();
           scheduleBookPagination();
           updateCount();
           queueSave();
           if (isNarrativePanelOpen()) renderNarrativePanel();
+          if (document.body.classList.contains('writing-inspector-open')) productionWorkspace?.refreshVariationInspector(block);
           return;
         }
         if (effectVariableId) {
@@ -7721,10 +7903,12 @@
           narrativeRulesOption.dataset.effect = JSON.stringify(effect);
         } else delete narrativeRulesOption.dataset.effect;
         refreshChoiceRulesButton(narrativeRulesOption);
+        applyCanonicalReadingPath();
         commitNarrativeMutation(mutation);
         narrativeRulesDialog.close();
         queueSave();
         if (isNarrativePanelOpen()) renderNarrativePanel();
+        if (document.body.classList.contains('writing-inspector-open')) productionWorkspace?.inspect(narrativeBlock);
       });
       narrativeSequenceSelect.addEventListener('change', () => {
         const record = documents.find(item => item.id === activeDocumentId);
@@ -7995,7 +8179,8 @@
           storyExportStart.add(new Option(`${entry.sequence.title} · ${entry.record.id === activeDocumentId ? title.textContent.trim() : entry.record.title}`,entry.id));
           localizationDataFor(entry.record).locales.forEach(locale => locales.add(locale));
         });
-        storyExportStart.value = current?.id || '';
+        const authoredEntry = registry.entries.find(entry => entry.record.id === record?.id && entry.id === record?.narrativeEventId);
+        storyExportStart.value = authoredEntry?.id || current?.id || '';
         storyExportLocale.replaceChildren(new Option('Textos originais',''), ...[...locales].sort().map(locale => new Option(localizationLocaleLabel(locale),locale)));
         document.querySelector('#story-export-name').value = title.textContent.trim() || 'História interativa';
         reviewStandaloneNarrativeStory(); storyExportDialog.showModal();
@@ -8119,6 +8304,24 @@
         if (isNarrativePanelOpen()) renderNarrativePanel();
         refreshDocumentPresence();
         setSaveStatus('Salvo neste dispositivo');
+      };
+      const setCanonicalChoice = option => {
+        const block = option?.closest('.narrative-block[data-narrative-type="choice"]');
+        if (!option || !block || !editor.contains(block) || option.dataset.canonical === 'true') return false;
+        const mutation = rememberNarrativeMutation();
+        block.querySelectorAll('.narrative-choice-option').forEach(item => {
+          if (item === option) item.dataset.canonical = 'true';
+          else delete item.dataset.canonical;
+        });
+        refreshCanonicalChoiceOptions(block);
+        applyCanonicalReadingPath();
+        commitNarrativeMutation(mutation);
+        scheduleBookPagination();
+        updateCount();
+        if (isNarrativePanelOpen()) renderNarrativePanel();
+        queueSave();
+        if (document.body.classList.contains('writing-inspector-open')) productionWorkspace?.refreshChoiceInspector(block);
+        return true;
       };
       editor.addEventListener('click', event => {
         const link = event.target.closest?.('a[data-doc-ref]');
@@ -9422,11 +9625,25 @@
           closeSlashMenu();
           return;
         }
-        const node = selection.anchorNode;
+        let node = selection.anchorNode;
+        let caretOffset = selection.anchorOffset;
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          const previous = node.childNodes[caretOffset - 1];
+          if (previous) {
+            let lastText = previous.nodeType === Node.TEXT_NODE ? previous : null;
+            if (!lastText) {
+              const walker = document.createTreeWalker(previous, NodeFilter.SHOW_TEXT, {
+                acceptNode: candidate => candidate.parentElement?.closest('[contenteditable="false"]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+              });
+              while (walker.nextNode()) lastText = walker.currentNode;
+            }
+            if (lastText) { node = lastText; caretOffset = lastText.textContent.length; }
+          }
+        }
         if (node.nodeType !== Node.TEXT_NODE) { closeSlashMenu(); return; }
         const anchorElement = node.parentElement;
         if (anchorElement?.closest('[data-mermaid-block]')) { closeSlashMenu(); return; }
-        const beforeCaret = node.textContent.slice(0, selection.anchorOffset);
+        const beforeCaret = node.textContent.slice(0, caretOffset);
         const match = beforeCaret.match(/(?:^|\s)\/([^/\n]{0,80})$/u);
         if (!match || dismissedSlash) { closeSlashMenu(); return; }
         slashTarget = inTitle ? title : editor;
@@ -9435,7 +9652,7 @@
         slashImageFigure = inTitle ? null : anchorElement?.closest('figcaption')?.closest('figure[data-docs-image]') || null;
         slashRange = document.createRange();
         slashRange.setStart(node, slashIndex);
-        slashRange.setEnd(node, selection.anchorOffset);
+        slashRange.setEnd(node, caretOffset);
         selectedCommand = 0;
         renderSlashMenu(match[1]);
         slashMenu.classList.add('open');
@@ -9792,16 +10009,57 @@
         return formatting.includes(command?.kind)
           ? runNarrativeCommand(() => applyCommandAction(index)) : applyCommandAction(index);
       }
+      const liveSlashCommandRange = () => {
+        const target = slashTarget === title ? title : editor;
+        const selection = window.getSelection();
+        if (selection?.rangeCount && selection.isCollapsed && target.contains(selection.anchorNode)) {
+          let node = selection.anchorNode;
+          let offset = selection.anchorOffset;
+          if (node.nodeType === Node.ELEMENT_NODE) {
+            const previous = node.childNodes[offset - 1];
+            if (previous) {
+              let lastText = previous.nodeType === Node.TEXT_NODE ? previous : null;
+              if (!lastText) {
+                const walker = document.createTreeWalker(previous, NodeFilter.SHOW_TEXT, {
+                  acceptNode: candidate => candidate.parentElement?.closest('[contenteditable="false"]') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+                });
+                while (walker.nextNode()) lastText = walker.currentNode;
+              }
+              if (lastText) { node = lastText; offset = lastText.textContent.length; }
+            }
+          }
+          if (node.nodeType === Node.TEXT_NODE) {
+            const match = node.textContent.slice(0, offset).match(/(?:^|\s)\/([^/\n]{0,80})$/u);
+            if (match) {
+              const start = node.textContent.slice(0, offset).length - match[1].length - 1;
+              const range = document.createRange();
+              range.setStart(node, start);
+              range.setEnd(node, offset);
+              return range;
+            }
+          }
+        }
+        if (slashRange && target.contains(slashRange.startContainer) && target.contains(slashRange.endContainer)) return slashRange.cloneRange();
+        return null;
+      };
       function applyCommandAction(index) {
         const command = filteredCommands[index];
         if (!command || !slashRange) return;
         if (command.kind === 'folder') { enterSlashFolder(command); return; }
         const commandTarget = slashTarget;
         const selection = window.getSelection();
-        slashRange.deleteContents();
-        slashRange.collapse(true);
+        const commandRange = liveSlashCommandRange();
+        if (!commandRange) return;
+        let insertionBookmark = null;
+        commandRange.deleteContents();
+        if (command.kind === 'narrative' && commandTarget === editor) {
+          insertionBookmark = document.createComment('slash-command-insertion');
+          commandRange.insertNode(insertionBookmark);
+          commandRange.setStartAfter(insertionBookmark);
+          commandRange.collapse(true);
+        } else commandRange.collapse(true);
         selection.removeAllRanges();
-        selection.addRange(slashRange);
+        selection.addRange(commandRange);
         closeSlashMenu();
         dismissedSlash = false;
         if (command.kind === 'block') {
@@ -9846,7 +10104,7 @@
         else if (command.kind === 'table-delete-column') deleteTableColumn();
         else if (command.kind === 'table-delete') deleteTable();
         else if (command.kind === 'callout') insertCallout(command.value);
-        else if (command.kind === 'narrative') insertNarrativeBlock(command.value);
+        else if (command.kind === 'narrative') insertNarrativeBlock(command.value, {insertionBookmark});
         else if (command.kind === 'divider') insertAtCaret('<hr data-divider="true"><p><br></p>');
         else if (command.kind === 'scene-break') { const mutation=rememberNarrativeMutation();insertPageBreak(command.value);commitNarrativeMutation(mutation); }
         else if (command.kind === 'footnote') { slashTableCell=null;slashImageFigure=null;slashTarget=null;queueSave();bookReferences.open();return; }
@@ -9856,6 +10114,7 @@
         else if (command.kind === 'inline-markup') insertInlineMarkup(command.value);
         else if (command.kind === 'link') insertLink();
         else if (command.kind === 'template') insertAtCaret(templateHtml(command.value));
+        if (insertionBookmark?.isConnected) insertionBookmark.remove();
         if (command.kind !== 'narrative') (commandTarget === title ? title : editor).focus();
         slashTableCell = null;
         slashImageFigure = null;
@@ -10970,7 +11229,7 @@
         if (active && !editor.querySelector(`.narrative-block[data-narrative-sequence-id="${CSS.escape(active.id)}"]`)) return active.id;
         return adjacentNarrative?.dataset.narrativeSequenceId || active?.id || '';
       };
-      const insertNarrativeBlock = type => {
+      const insertNarrativeBlock = (type, {insertionBookmark = null} = {}) => {
         const editorArea = document.querySelector('.editor-area');
         const scrollPosition = editorArea ? { top:editorArea.scrollTop, left:editorArea.scrollLeft } : null;
         const restoreEditorViewport = () => {
@@ -10984,7 +11243,13 @@
         };
         const mutation = rememberNarrativeMutation();
         const selection = window.getSelection();
-        if ((!selection?.rangeCount || !editor.contains(selection.anchorNode)) && savedNarrativeSelection?.commonAncestorContainer?.isConnected) {
+        if (insertionBookmark?.isConnected) {
+          const range = document.createRange();
+          range.setStartAfter(insertionBookmark);
+          range.collapse(true);
+          selection?.removeAllRanges();
+          selection?.addRange(range);
+        } else if ((!selection?.rangeCount || !editor.contains(selection.anchorNode)) && savedNarrativeSelection?.commonAncestorContainer?.isConnected) {
           selection?.removeAllRanges();
           selection?.addRange(savedNarrativeSelection.cloneRange());
         }
@@ -11017,6 +11282,7 @@
         const adjacentNarrative = currentNarrative || narrativeImmediatelyBeforeElement(currentBlock);
         const sequenceId = narrativeSequenceForInsertion(adjacentNarrative);
         const block = createNarrativeBlock(type, { text: sourceText, name: type === 'signal' ? sourceText : '', prompt: type === 'choice' ? sourceText : '', sequenceId });
+        if (type === 'choice' && document.body.classList.contains('canonical-writing-mode')) block.dataset.canonicalEditing = 'true';
         if (currentNarrative?.classList.contains('narrative-inline')) (currentNarrative.closest('p,li,blockquote,h1,h2,h3,h4,h5,h6') || currentNarrative).after(block);
         else if (currentNarrative && editor.contains(currentNarrative)) currentNarrative.after(block);
         else if (currentBlock && editor.contains(currentBlock)) currentBlock.replaceWith(block);
@@ -11342,7 +11608,8 @@
           event.preventDefault();
           event.stopPropagation();
           const block = inspectorToggle.closest('.narrative-block');
-          const willOpen = block?.dataset.inspectorOpen !== 'true';
+          const inspectorPanel = document.querySelector('#writing-inspector');
+          const willOpen = Boolean(block) && (block.dataset.inspectorOpen !== 'true' || Boolean(inspectorPanel?.hidden));
           closeNarrativeInspectors(willOpen ? block : null);
           if (!block) return;
           if (productionWorkspace) {
@@ -11393,11 +11660,13 @@
             else delete item.dataset.active;
           });
           refreshNarrativeVariation(block);
+          applyCanonicalReadingPath();
           commitNarrativeMutation(mutation);
-          placeCaret(version, true);
+          if (!document.body.classList.contains('writing-inspector-open')) placeCaret(version, true);
           scheduleBookPagination();
           if (isNarrativePanelOpen()) renderNarrativePanel();
           queueSave();
+          if (document.body.classList.contains('writing-inspector-open')) productionWorkspace?.refreshVariationInspector(block);
           return;
         }
         const addVariation = event.target.closest?.('[data-add-variation]');
@@ -11412,11 +11681,13 @@
           const version = createNarrativeVariationVersion({ label:`Versão ${versions.length + 1}`, active:true });
           block.append(version);
           refreshNarrativeVariation(block);
+          applyCanonicalReadingPath();
           commitNarrativeMutation(mutation);
-          placeCaret(version);
+          if (!document.body.classList.contains('writing-inspector-open')) placeCaret(version);
           scheduleBookPagination();
           if (isNarrativePanelOpen()) renderNarrativePanel();
           queueSave();
+          if (document.body.classList.contains('writing-inspector-open')) productionWorkspace?.inspect(block);
           return;
         }
         const removeVariation = event.target.closest?.('[data-remove-variation]');
@@ -11436,28 +11707,20 @@
             if (wasDefault) next.dataset.defaultVersion = 'true';
           }
           refreshNarrativeVariation(block);
+          applyCanonicalReadingPath();
           commitNarrativeMutation(mutation);
-          placeCaret(block.querySelector(':scope > .narrative-variation-version[data-active="true"]'), true);
+          if (!document.body.classList.contains('writing-inspector-open')) placeCaret(block.querySelector(':scope > .narrative-variation-version[data-active="true"]'), true);
           scheduleBookPagination();
           if (isNarrativePanelOpen()) renderNarrativePanel();
           queueSave();
+          if (document.body.classList.contains('writing-inspector-open')) productionWorkspace?.inspect(block);
           return;
         }
         const canonical = event.target.closest?.('[data-choice-canonical]');
         if (canonical) {
           event.preventDefault();
           event.stopPropagation();
-          const option = canonical.closest('.narrative-choice-option');
-          const block = option?.closest('.narrative-block[data-narrative-type="choice"]');
-          if (!option || !block) return;
-          block.querySelectorAll('.narrative-choice-option').forEach(item => {
-            if (item === option) item.dataset.canonical = 'true';
-            else delete item.dataset.canonical;
-          });
-          refreshCanonicalChoiceOptions(block);
-          scheduleBookPagination();
-          if (isNarrativePanelOpen()) renderNarrativePanel();
-          queueSave();
+          setCanonicalChoice(canonical.closest('.narrative-choice-option'));
           return;
         }
         const add = event.target.closest?.('[data-add-choice-option]');
@@ -11466,7 +11729,11 @@
           const block = add.closest('.narrative-block[data-narrative-type="choice"]');
           const option = createChoiceOption();
           block?.querySelector('.narrative-choice-options')?.append(option);
-          placeCaret(option.querySelector('.narrative-choice-text'));
+          commitNarrativeMutation(mutation);
+          if (!document.body.classList.contains('writing-inspector-open')) placeCaret(option.querySelector('.narrative-choice-text'));
+          applyCanonicalReadingPath();
+          if (document.body.classList.contains('writing-inspector-open')) productionWorkspace?.inspect(block);
+          scheduleBookPagination(); updateCount();
           queueSave();
           return;
         }
@@ -11480,7 +11747,11 @@
         const focusTarget = option.previousElementSibling?.querySelector('.narrative-choice-target') || option.nextElementSibling?.querySelector('.narrative-choice-text');
         option.remove();
         refreshCanonicalChoiceOptions(choiceBlock);
-        placeCaret(focusTarget, true);
+        applyCanonicalReadingPath();
+        commitNarrativeMutation(mutation);
+        if (!document.body.classList.contains('writing-inspector-open')) placeCaret(focusTarget, true);
+        if (document.body.classList.contains('writing-inspector-open')) productionWorkspace?.inspect(choiceBlock);
+        scheduleBookPagination(); updateCount();
         queueSave();
       });
       document.addEventListener('pointerdown', event => {
@@ -12890,16 +13161,31 @@
       };
       productionWorkspace = HeartspaceProductionWorkspaces.mount({
         document, editor, panel:narrativeDialog,
-        onAreaChange:area => { if (area !== 'scene') { sceneComposer.stopParallaxPreview(); narrativeSampleScene.stopAnimations(); } syncTranslationDocumentPreview(area); },
-        onDocumentAreaChange:area => { if (area !== 'scene') { sceneComposer.stopParallaxPreview(); narrativeSampleScene.stopAnimations(); } syncTranslationDocumentPreview(area); },
+        onAreaChange:area => { if (area !== 'scene') { sceneComposer.stopParallaxPreview(); narrativeSampleScene.stopAnimations(); } syncTranslationDocumentPreview(area); syncCanonicalWritingProjection(area); },
+        onDocumentAreaChange:area => { if (area !== 'scene') { sceneComposer.stopParallaxPreview(); narrativeSampleScene.stopAnimations(); } syncTranslationDocumentPreview(area); syncCanonicalWritingProjection(area); },
         loadRegistry:() => { void loadNarrativeRegistry(); },
         canEdit:() => !currentProjectId || canEditProject({capabilities:projectCapabilities}),
+        setCanonicalChoice,
         showView:setNarrativePanelView, setOpen:setNarrativePanelOpen, render:renderNarrativePanel,
         renderLibraryView:view => { if (view === 'characters') renderNarrativeCharacters(); else if (view === 'variables') renderNarrativeVariables(); else renderLocalizationGlossary(); },
         documentId:() => activeDocumentId,
         planningId:() => planningCollection()?.id || 'unassigned',
         layout:() => { scheduleBookPagination(); scheduleAdaptiveZoom(); scheduleDocumentOutlineLayout(); scheduleNarrativeSequenceRails(); narrativeSampleViewport.fit(); narrativeTestViewport.fit(); },
         beginMutation:rememberNarrativeMutation, endMutation:commitNarrativeMutation,
+        openRules:openNarrativeRules,
+        refreshCanonicalPath:() => { applyCanonicalReadingPath(); scheduleBookPagination(); updateCount(); queueSave(); },
+        locateChoiceOutcome:option => {
+          const sequenceId=option?.querySelector('.narrative-choice-target')?.textContent.trim();
+          if(!sequenceId)return false;
+          const blocks=[...editor.querySelectorAll('.narrative-block')].filter(block=>block.dataset.narrativeSequenceId===sequenceId);
+          if(!blocks.length){statusMessage('A sequência de destino não está disponível neste documento. A referência foi preservada.','pending');return false;}
+          productionWorkspace?.closeInspector();
+          const target=blocks.map(block=>block.querySelector('.narrative-text,.narrative-variation-version[data-reading-active="true"],.narrative-choice-prompt')).find(Boolean);
+          const destination=target?.closest('.narrative-block')||blocks[0];
+          destination.scrollIntoView({behavior:'smooth',block:'center'});
+          if(target)placeCaret(target,true);else productionWorkspace?.inspect(destination);
+          return true;
+        },
         insertBlock:insertNarrativeFromTools,
         removeBlock:removeNarrativeBlock,
         resumeBlock:block => {

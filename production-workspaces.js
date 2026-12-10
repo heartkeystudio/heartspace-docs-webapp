@@ -431,6 +431,202 @@
       const text = inspectedBlock.querySelector('.narrative-text,.narrative-choice-prompt,.narrative-variation-version[data-active="true"]')?.textContent?.replace(/\s+/g,' ').trim();
       doc.querySelector('#writing-inspector-context').textContent = text ? text.slice(0,180) + (text.length > 180 ? '…' : '') : 'Ação sem texto de leitura.';
     }
+    function appendInspectorHeading(text, help = '', target = inspectorFields) {
+      const heading = doc.createElement('div');
+      heading.className = 'writing-inspector-narrative-heading';
+      const title = doc.createElement('strong'); title.textContent = text; heading.append(title);
+      if (help) { const note = doc.createElement('small'); note.textContent = help; heading.append(note); }
+      target.append(heading);
+      return heading;
+    }
+    function appendInspectorCollectionItem({id, label, canonical = false}) {
+      const details = doc.createElement('details');
+      details.className = 'writing-inspector-collection-item';
+      details.dataset.inspectorItem = id;
+      details.dataset.canonical = String(canonical);
+      details.open = inspectorExpandedItems.has(id);
+      const summary = doc.createElement('summary');
+      summary.className = 'writing-inspector-collection-summary';
+      const title = doc.createElement('span');
+      title.className = 'writing-inspector-collection-title';
+      title.textContent = label || 'Sem identificação';
+      const badge = doc.createElement('span');
+      badge.className = 'writing-inspector-canonical-badge';
+      badge.textContent = 'Canônico';
+      badge.hidden = !canonical;
+      summary.append(title,badge);
+      details.append(summary);
+      const content = doc.createElement('div');
+      content.className = 'writing-inspector-collection-content';
+      details.append(content);
+      inspectorFields.append(details);
+      return {details,content,title,badge};
+    }
+    function appendNarrativeEditor(labelText, source, {placeholder = '', multiline = true, target = inspectorFields} = {}) {
+      if (!source) return null;
+      const label = doc.createElement('label'); label.className = 'writing-inspector-narrative-field';
+      const caption = doc.createElement('span'); caption.textContent = labelText;
+      const control = doc.createElement(multiline ? 'div' : 'input');
+      control.className = 'writing-inspector-narrative-editor';
+      control.setAttribute('aria-label',labelText);
+      if (multiline) {
+        control.contentEditable = String(options.canEdit?.() !== false);
+        control.setAttribute('role','textbox');
+        control.setAttribute('aria-multiline','true');
+        control.innerHTML = source.innerHTML;
+      } else {
+        control.value = source.textContent;
+        control.placeholder = placeholder;
+        control.type = 'text';
+      }
+      control.disabled = !multiline && options.canEdit?.() === false;
+      if (placeholder) control.dataset.placeholder = placeholder;
+      let mutation = null;
+      control.addEventListener('focus',() => { mutation = options.beginMutation?.(); });
+      control.addEventListener(multiline ? 'input' : 'input',() => {
+        if (!source.isConnected || !inspectedBlock?.isConnected) { closeInspector(); return; }
+        if (multiline) source.innerHTML = control.innerHTML;
+        else source.textContent = control.value;
+        source.dispatchEvent(new win.Event('input',{bubbles:true}));
+        options.refreshCanonicalPath?.();
+      });
+      control.addEventListener('blur',() => {
+        source.dispatchEvent(new win.FocusEvent('focusout',{bubbles:true}));
+        if (mutation) options.endMutation?.(mutation);
+        mutation = null;
+      });
+      inspectorBindings.push({field:source,control,narrativeEditor:true});
+      label.append(caption,control);
+      target.append(label);
+      return control;
+    }
+    function appendInspectorAction(text, onClick, {pressed = null, disabled = false, className = '', target = inspectorFields} = {}) {
+      const button = doc.createElement('button'); button.type = 'button'; button.className = `writing-inspector-narrative-action ${className}`.trim();
+      button.textContent = text; button.disabled = disabled;
+      if (pressed !== null) button.setAttribute('aria-pressed',String(pressed));
+      button.addEventListener('click',onClick);
+      target.append(button);
+      return button;
+    }
+    function appendChoiceContext(block, editable) {
+      appendInspectorHeading('Possibilidades narrativas','O texto da opção é o que o leitor escolhe. O desfecho literário é escrito na sequência de destino.');
+      appendNarrativeEditor('Pergunta ou contexto da escolha',block.querySelector(':scope > .narrative-choice-prompt'),{placeholder:'Opcional'});
+      const choiceOptions = [...block.querySelectorAll(':scope > .narrative-choice-options > .narrative-choice-option')];
+      const shownDestinations = new Set();
+      choiceOptions.forEach((option,index) => {
+        const label = option.querySelector(':scope > .narrative-choice-text');
+        const target = option.querySelector(':scope > .narrative-choice-option-decoration > .narrative-choice-target');
+        const choiceOptionId = option.dataset.choiceOptionId || String(index + 1);
+        const itemId = `choice:${choiceOptionId}`;
+        const collection = appendInspectorCollectionItem({id:itemId,label:label?.textContent.trim() || `Possibilidade ${index + 1}`,canonical:option.dataset.canonical === 'true'});
+        collection.details.dataset.choiceOptionId = choiceOptionId;
+        if (label) inspectorBindings.push({field:label,control:collection.title,narrativeSummary:true});
+        appendNarrativeEditor(`Texto apresentado ao leitor`,label,{placeholder:'Nome da decisão',target:collection.content});
+        appendNarrativeEditor('Sequência de destino',target,{placeholder:'ID da sequência',multiline:false,target:collection.content});
+        const destinationId = target?.textContent.trim() || '';
+        if (target) appendInspectorAction('Localizar desfecho',() => options.locateChoiceOutcome?.(option),{disabled:!destinationId,target:collection.content});
+        if (destinationId && option.dataset.canonical !== 'true') {
+          if (shownDestinations.has(destinationId)) appendInspectorHeading('Desfecho compartilhado',`Esta possibilidade também conduz à sequência ${destinationId}; o conteúdo é editado uma única vez acima.`,collection.content);
+          else {
+            shownDestinations.add(destinationId);
+            const destinationBlocks = [...editor.querySelectorAll('.narrative-block')].filter(item => item.dataset.narrativeSequenceId === destinationId);
+            appendInspectorHeading('Conteúdo deste caminho',`Sequência ${destinationId} · conteúdo literário compartilhado pela referência existente.`,collection.content);
+            const sources = destinationBlocks.flatMap(item => [
+              ...item.querySelectorAll(':scope > .narrative-text,:scope > .narrative-variation-version')
+            ]);
+            if (sources.length) sources.forEach((source,sourceIndex) => {
+              appendNarrativeEditor(source.getAttribute('aria-label') || source.dataset.label || `Trecho ${sourceIndex + 1}`,source,{placeholder:'Escreva o desfecho…',target:collection.content});
+              if (source.matches('.narrative-variation-version')) appendInspectorAction(`Condições e nome · ${source.dataset.label || `versão ${sourceIndex + 1}`}`,() => options.openRules?.(source),{disabled:!editable,target:collection.content});
+            });
+            else {
+              const note=doc.createElement('small'); note.className='writing-inspector-narrative-note'; note.textContent='Esta sequência ainda não contém um trecho literário editável.'; collection.content.append(note);
+            }
+          }
+        }
+        const actions = doc.createElement('div'); actions.className = 'writing-inspector-narrative-actions';
+        const canonical = doc.createElement('button'); canonical.type = 'button'; canonical.className = 'writing-inspector-narrative-action';
+        canonical.textContent = option.dataset.canonical === 'true' ? 'Caminho canônico' : 'Definir como caminho canônico';
+        canonical.setAttribute('aria-pressed',String(option.dataset.canonical === 'true'));
+        canonical.disabled = !editable || option.dataset.canonical === 'true';
+        canonical.addEventListener('click',() => options.setCanonicalChoice?.(option));
+        canonical.classList.add('writing-inspector-canonical-action');
+        actions.append(canonical);
+        collection.badge.dataset.choiceCanonical = choiceOptionId;
+        const rules = doc.createElement('button'); rules.type='button'; rules.className='writing-inspector-narrative-action'; rules.textContent='Condições e efeitos'; rules.disabled=!editable;
+        rules.addEventListener('click',() => options.openRules?.(option)); actions.append(rules);
+        if (choiceOptions.length > 1) {
+          const remove = doc.createElement('button'); remove.type='button'; remove.className='writing-inspector-narrative-action writing-inspector-narrative-remove'; remove.textContent='Remover opção'; remove.disabled=!editable;
+          remove.addEventListener('click',() => option.querySelector('[data-remove-choice-option]')?.click()); actions.append(remove);
+        }
+        collection.content.append(actions);
+      });
+      appendInspectorAction('Adicionar opção',() => block.querySelector(':scope > [data-add-choice-option]')?.click(),{disabled:!editable});
+      const locId = block.dataset.localizationId;
+      if (locId) appendInspectorHeading('Identidade de localização',locId);
+    }
+    function appendVariationContext(block, editable) {
+      appendInspectorHeading('Versões do trecho','A página mostra a versão correspondente ao caminho canônico; as demais continuam disponíveis aqui.');
+      const versions = [...block.querySelectorAll(':scope > .narrative-variation-version')];
+      versions.forEach((version,index) => {
+        const itemId = `variation:${version.dataset.variationVersionId || index + 1}`;
+        const namedVersion = version.dataset.label?.trim();
+        const versionContent = version.textContent.replace(/\s+/g,' ').trim();
+        const versionLabel = namedVersion && !/^versão\s+(?:\d+|sem nome)$/i.test(namedVersion)
+          ? namedVersion
+          : versionContent.slice(0,72) || namedVersion || `Versão ${index + 1}`;
+        const collection = appendInspectorCollectionItem({id:itemId,label:versionLabel,canonical:version.dataset.readingActive === 'true'});
+        collection.details.dataset.variationVersionId = version.dataset.variationVersionId || '';
+        appendNarrativeEditor('Conteúdo desta versão',version,{placeholder:'Escreva esta versão…',target:collection.content});
+        const actions = doc.createElement('div'); actions.className='writing-inspector-narrative-actions';
+        const rules = doc.createElement('button'); rules.type='button'; rules.className='writing-inspector-narrative-action'; rules.textContent='Condições e nome'; rules.disabled=!editable;
+        rules.addEventListener('click',() => options.openRules?.(version)); actions.append(rules);
+        if (versions.length > 1) {
+          const remove = doc.createElement('button'); remove.type='button'; remove.className='writing-inspector-narrative-action writing-inspector-narrative-remove'; remove.textContent='Remover versão'; remove.disabled=!editable;
+          remove.addEventListener('click',() => {
+            const tab=block.querySelector(`:scope > .narrative-variation-tabs [data-variation-tab="${win.CSS.escape(version.dataset.variationVersionId)}"]`);
+            tab?.click(); block.querySelector(':scope > .narrative-variation-tabs [data-remove-variation]')?.click();
+          }); actions.append(remove);
+        }
+        collection.content.append(actions);
+      });
+      appendInspectorAction('Adicionar versão',() => block.querySelector(':scope > .narrative-variation-tabs [data-add-variation]')?.click(),{disabled:!editable});
+    }
+    function refreshChoiceInspector(block) {
+      if (inspectedBlock !== block) return;
+      block.querySelectorAll(':scope > .narrative-choice-options > .narrative-choice-option').forEach((option,index) => {
+        const id = option.dataset.choiceOptionId || String(index + 1);
+        const collection = inspectorFields.querySelector(`details[data-choice-option-id="${win.CSS.escape(id)}"]`);
+        if (!collection) return;
+        const canonical = option.dataset.canonical === 'true';
+        collection.dataset.canonical = String(canonical);
+        const badge = collection.querySelector('.writing-inspector-canonical-badge');
+        if (badge) badge.hidden = !canonical;
+        const button = collection.querySelector('.writing-inspector-canonical-action');
+        if (button) {
+          button.textContent = canonical ? 'Caminho canônico' : 'Definir como caminho canônico';
+          button.setAttribute('aria-pressed',String(canonical));
+          button.disabled = options.canEdit?.() === false || canonical;
+        }
+      });
+    }
+    function refreshVariationInspector(block) {
+      if (inspectedBlock !== block) return;
+      block.querySelectorAll(':scope > .narrative-variation-version').forEach((version,index) => {
+        const id = version.dataset.variationVersionId || String(index + 1);
+        const collection = inspectorFields.querySelector(`details[data-inspector-item="variation:${win.CSS.escape(id)}"]`);
+        if (!collection) return;
+        const canonical = version.dataset.readingActive === 'true';
+        collection.dataset.canonical = String(canonical);
+        const title = collection.querySelector('.writing-inspector-collection-title');
+        const namedVersion = version.dataset.label?.trim();
+        const versionContent = version.textContent.replace(/\s+/g,' ').trim();
+        if (title) title.textContent = namedVersion && !/^versão\s+(?:\d+|sem nome)$/i.test(namedVersion)
+          ? namedVersion
+          : versionContent.slice(0,72) || namedVersion || `Versão ${index + 1}`;
+        const badge = collection.querySelector('.writing-inspector-canonical-badge');
+        if (badge) badge.hidden = !canonical;
+      });
+    }
     function inspect(block) {
       if (!block?.isConnected) return;
       win.cancelAnimationFrame(restoreFrame);
@@ -512,7 +708,7 @@
       [editorArea,doc.querySelector('.editor-wrap'),panel,...panel.querySelectorAll('.narrative-view,.localization-list,.localization-project-summary,.narrative-character-list,.narrative-variable-list,.localization-glossary')].filter(Boolean).forEach(node => edgeObserver.observe(node));
     }
     let sidebarLayoutFrame = 0;
-    const sidebarClasses = ['focus-mode','zen-sidebar-open','zen-sidebar-pinned','zen-sidebar-dismissed','library-drawer-open'];
+    const sidebarClasses = ['focus-mode','zen-sidebar-open','zen-sidebar-pinned','zen-sidebar-dismissed','writing-sidebar-collapsed','library-drawer-open'];
     let sidebarState = sidebarClasses.map(name => doc.body.classList.contains(name)).join(':');
     new win.MutationObserver(() => {
       const next = sidebarClasses.map(name => doc.body.classList.contains(name)).join(':');
